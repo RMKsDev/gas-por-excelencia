@@ -111,10 +111,13 @@ body {
     display: flex;
     gap: 6px;
     align-items: center;
+    width: 100%;
+    min-width: 0;
 }
 
 .fila-telefono .tel-tipo {
-    flex: 0 0 90px;
+    flex: 0 1 110px;
+    min-width: 0;
     padding: 8px;
     border: 1px solid #ccc;
     border-radius: 8px;
@@ -123,7 +126,9 @@ body {
 }
 
 .fila-telefono .tel-numero {
-    flex: 1;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
     padding: 8px 10px;
     border: 1px solid #ccc;
     border-radius: 8px;
