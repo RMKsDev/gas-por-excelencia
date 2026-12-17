@@ -65,7 +65,7 @@
       var x = (event.clientX - rect.left) / rect.width - 0.5;
       var y = (event.clientY - rect.top) / rect.height - 0.5;
       panel.style.transform =
-        "perspective(1100px) rotateY(" + (x * 3.2).toFixed(2) + "deg) rotateX(" + (-y * 3.2).toFixed(2) + "deg) translateY(-2px)";
+        "perspective(1100px) rotateY(" + (x * 5).toFixed(2) + "deg) rotateX(" + (-y * 5).toFixed(2) + "deg) translateY(-4px)";
     });
 
     panel.addEventListener("mouseleave", function () {

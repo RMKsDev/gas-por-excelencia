@@ -30,7 +30,7 @@ body {
   color: var(--white);
   background:
     radial-gradient(1100px 650px at 50% -10%, rgba(10, 47, 102, 0.95), transparent 62%),
-    radial-gradient(800px 520px at 88% 108%, rgba(212, 167, 44, 0.16), transparent 60%),
+    radial-gradient(800px 520px at 88% 108%, rgba(212, 167, 44, 0.07), transparent 60%),
     linear-gradient(160deg, var(--navy-900) 0%, var(--navy-950) 58%, #010814 100%);
   overflow-x: hidden;
 }
@@ -60,8 +60,8 @@ body {
   position: absolute;
   inset: -20%;
   background:
-    linear-gradient(rgba(231, 194, 94, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(231, 194, 94, 0.055) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
   background-size: 54px 54px;
   transform: perspective(700px) rotateX(58deg) translateY(18%);
   transform-origin: center bottom;
@@ -88,7 +88,7 @@ body {
   height: 380px;
   right: -140px;
   bottom: -160px;
-  background: rgba(212, 167, 44, 0.22);
+  background: rgba(212, 167, 44, 0.1);
 }
 
 .bg-infinity {
@@ -100,7 +100,7 @@ body {
   line-height: 1;
   font-weight: 200;
   color: transparent;
-  -webkit-text-stroke: 1px rgba(231, 194, 94, 0.13);
+  -webkit-text-stroke: 1px rgba(231, 194, 94, 0.08);
   user-select: none;
 }
 
@@ -110,7 +110,7 @@ body {
   right: 0;
   top: -12%;
   height: 120px;
-  background: linear-gradient(to bottom, transparent, rgba(231, 194, 94, 0.07), transparent);
+  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.05), transparent);
   animation: scan 9s linear infinite;
 }
 
@@ -122,7 +122,7 @@ body {
 .circuit {
   position: absolute;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(231, 194, 94, 0.55), transparent);
+  background: linear-gradient(90deg, transparent, rgba(231, 194, 94, 0.32), transparent);
 }
 
 .circuit::after {
@@ -134,7 +134,7 @@ body {
   height: 7px;
   border-radius: 50%;
   background: var(--gold-400);
-  box-shadow: 0 0 14px rgba(231, 194, 94, 0.9);
+  box-shadow: 0 0 10px rgba(231, 194, 94, 0.55);
 }
 
 .circuit--one { width: 42vw; top: 16%; left: -6%; transform: rotate(-8deg); }
@@ -154,32 +154,74 @@ body {
 
 .panel {
   position: relative;
+  z-index: 0;
   width: min(100%, 440px);
   padding: 34px 36px 26px;
+  /* Tarjeta 3D de cristal: fondo transparente con blur.
+     El dorado vive solo en el marco, sutil. */
   background:
-    linear-gradient(165deg, rgba(10, 47, 102, 0.55), rgba(3, 20, 47, 0.9) 46%),
-    var(--panel);
-  border: 1px solid var(--line);
-  clip-path: polygon(26px 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%, 0 26px);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  transition: transform 0.35s ease, border-color 0.35s ease;
+    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 38%, rgba(3, 20, 47, 0.18) 100%),
+    rgba(6, 32, 74, 0.34);
+  border: 1px solid rgba(231, 194, 94, 0.42);
+  border-radius: 28px;
+  box-shadow:
+    26px 32px 64px rgba(0, 0, 0, 0.58),
+    10px 14px 30px rgba(0, 0, 0, 0.42),
+    -10px -10px 30px rgba(255, 255, 255, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
   will-change: transform;
 }
 
+/* Sombra paralela desplazada: la capa que da la profundidad 3D */
+.panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(1, 6, 18, 0.55);
+  transform: translate(24px, 30px);
+  filter: blur(26px);
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
 .panel:hover {
-  border-color: rgba(231, 194, 94, 0.5);
+  border-color: rgba(231, 194, 94, 0.62);
+  box-shadow:
+    34px 42px 76px rgba(0, 0, 0, 0.62),
+    12px 16px 34px rgba(0, 0, 0, 0.45),
+    -10px -10px 30px rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.panel:hover::after {
+  transform: translate(32px, 40px);
+}
+
+/* Las capas internas flotan sobre la tarjeta */
+.brand,
+.form,
+.separator,
+.social,
+.panel__footer {
+  transform: translateZ(34px);
 }
 
 .panel__edge {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   background:
-    linear-gradient(90deg, transparent, rgba(243, 217, 139, 0.85), transparent) top / 46% 2px no-repeat,
-    linear-gradient(90deg, transparent, rgba(243, 217, 139, 0.5), transparent) bottom / 46% 2px no-repeat;
-  opacity: 0.85;
+    linear-gradient(90deg, transparent, rgba(243, 217, 139, 0.75), transparent) top / 46% 2px no-repeat,
+    linear-gradient(90deg, transparent, rgba(243, 217, 139, 0.45), transparent) bottom / 46% 2px no-repeat;
+  opacity: 0.8;
 }
 
 /* ---------- Marca ---------- */
@@ -190,27 +232,36 @@ body {
 }
 
 .brand__logo {
-  width: min(210px, 62vw);
-  height: auto;
+  /* Logo redondo, como emblema, con anillo dorado sutil */
+  width: min(178px, 56vw);
+  height: min(178px, 56vw);
   display: block;
   margin: 0 auto;
-  border-radius: 18px;
-  mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 58%, transparent 98%);
-  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 58%, transparent 98%);
-  transition: transform 0.45s ease, filter 0.45s ease;
+  padding: 9px;
+  object-fit: contain;
+  border-radius: 50%;
+  border: 1px solid rgba(231, 194, 94, 0.5);
+  background: radial-gradient(circle at 50% 36%, #0a2f66 0%, #06204a 58%, #03142f 100%);
+  box-shadow:
+    14px 18px 34px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.45s ease, box-shadow 0.45s ease, border-color 0.45s ease;
 }
 
 .brand__logo:hover {
-  transform: translateY(-3px) scale(1.025);
-  filter: drop-shadow(0 10px 26px rgba(212, 167, 44, 0.35));
+  transform: translateY(-4px) scale(1.03);
+  border-color: rgba(231, 194, 94, 0.75);
+  box-shadow:
+    18px 24px 42px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .brand__tagline {
-  margin: 2px 0 0;
+  margin: 16px 0 0;
   font-size: 0.82rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--gold-300);
+  color: var(--ink-soft);
 }
 
 /* ---------- Formulario ---------- */
@@ -235,21 +286,22 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  background: rgba(2, 13, 33, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  background: rgba(2, 13, 33, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 8px 10px 22px rgba(0, 0, 0, 0.28);
   transition: border-color 0.3s ease, box-shadow 0.3s ease, background 0.3s ease, transform 0.3s ease;
 }
 
 .field__control:hover {
-  border-color: rgba(231, 194, 94, 0.55);
+  border-color: rgba(255, 255, 255, 0.45);
   transform: translateY(-1px);
 }
 
 .field__control:focus-within {
-  border-color: var(--gold-400);
-  background: rgba(3, 20, 47, 0.95);
-  box-shadow: 0 0 0 1px rgba(231, 194, 94, 0.45), 0 0 24px rgba(212, 167, 44, 0.22);
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(3, 20, 47, 0.72);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 24px rgba(255, 255, 255, 0.14), 10px 12px 26px rgba(0, 0, 0, 0.32);
 }
 
 .field__icon {
@@ -257,13 +309,13 @@ body {
   width: 20px;
   height: 20px;
   margin-left: 16px;
-  color: var(--gold-400);
+  color: rgba(255, 255, 255, 0.75);
   transition: transform 0.3s ease, color 0.3s ease;
 }
 
 .field__control:focus-within .field__icon {
   transform: scale(1.12);
-  color: var(--gold-300);
+  color: var(--white);
 }
 
 .field input {
@@ -303,8 +355,8 @@ body {
 }
 
 .field__toggle:hover {
-  color: var(--gold-300);
-  background: rgba(231, 194, 94, 0.12);
+  color: var(--white);
+  background: rgba(255, 255, 255, 0.12);
   transform: scale(1.08);
 }
 
@@ -316,7 +368,7 @@ body {
 
 .forgot {
   position: relative;
-  color: var(--gold-300);
+  color: rgba(255, 255, 255, 0.85);
   font-size: 0.9rem;
   text-decoration: none;
   transition: color 0.25s ease;
@@ -329,7 +381,7 @@ body {
   bottom: -3px;
   width: 100%;
   height: 1px;
-  background: var(--gold-400);
+  background: var(--white);
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.35s ease;
@@ -352,7 +404,7 @@ body {
   width: 100%;
   padding: 15px 20px;
   border: 1px solid transparent;
-  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  border-radius: 14px;
   font: inherit;
   font-size: 0.95rem;
   font-weight: 700;
@@ -390,25 +442,26 @@ body {
 
 .btn--primary {
   color: var(--navy-950);
-  background: linear-gradient(120deg, var(--gold-600), var(--gold-400) 45%, var(--gold-300) 70%, var(--gold-500));
-  box-shadow: 0 12px 30px rgba(212, 167, 44, 0.28);
+  background: linear-gradient(120deg, #dbe7f7, var(--white) 48%, #c9dcf5);
+  box-shadow: 12px 16px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .btn--primary:hover {
-  box-shadow: 0 16px 38px rgba(212, 167, 44, 0.42), 0 0 26px rgba(231, 194, 94, 0.35);
+  box-shadow: 16px 20px 40px rgba(0, 0, 0, 0.48), 0 0 26px rgba(255, 255, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .btn--ghost {
-  color: var(--gold-300);
-  background: rgba(231, 194, 94, 0.04);
-  border-color: rgba(231, 194, 94, 0.45);
+  color: var(--white);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.38);
+  box-shadow: 10px 14px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .btn--ghost:hover {
   color: var(--white);
-  border-color: var(--gold-400);
-  background: rgba(231, 194, 94, 0.12);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 0 18px rgba(212, 167, 44, 0.12);
+  border-color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: 14px 18px 34px rgba(0, 0, 0, 0.4), inset 0 0 18px rgba(255, 255, 255, 0.08);
 }
 
 .status {
@@ -416,7 +469,7 @@ body {
   margin: -4px 0 0;
   text-align: center;
   font-size: 0.9rem;
-  color: var(--gold-300);
+  color: rgba(255, 255, 255, 0.9);
   opacity: 0;
   transform: translateY(-4px);
   transition: opacity 0.35s ease, transform 0.35s ease;
@@ -445,11 +498,11 @@ body {
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--line));
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3));
 }
 
 .separator::after {
-  background: linear-gradient(90deg, var(--line), transparent);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.3), transparent);
 }
 
 .social {
@@ -465,8 +518,9 @@ body {
   gap: 8px;
   padding: 12px 8px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  background: rgba(2, 13, 33, 0.62);
+  border-radius: 12px;
+  background: rgba(2, 13, 33, 0.45);
+  box-shadow: 8px 10px 22px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   color: var(--white);
   font: inherit;
   font-size: 0.88rem;
@@ -477,9 +531,9 @@ body {
 
 .social__btn:hover {
   transform: translateY(-3px);
-  border-color: var(--gold-400);
-  background: rgba(10, 47, 102, 0.75);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4), 0 0 18px rgba(212, 167, 44, 0.2);
+  border-color: rgba(255, 255, 255, 0.75);
+  background: rgba(10, 47, 102, 0.68);
+  box-shadow: 12px 16px 28px rgba(0, 0, 0, 0.42), 0 0 18px rgba(255, 255, 255, 0.14);
 }
 
 .social__mark {
@@ -488,8 +542,8 @@ body {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 1px solid rgba(231, 194, 94, 0.55);
-  color: var(--gold-300);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: var(--white);
   font-size: 0.8rem;
   font-weight: 800;
   line-height: 1;
@@ -498,7 +552,7 @@ body {
 
 .social__btn:hover .social__mark {
   transform: rotate(-8deg) scale(1.12);
-  background: var(--gold-400);
+  background: var(--white);
   color: var(--navy-950);
 }
 
@@ -523,7 +577,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--gold-300);
+  outline: 2px solid rgba(255, 255, 255, 0.9);
   outline-offset: 3px;
 }
 
