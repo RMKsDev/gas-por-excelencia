@@ -92,7 +92,7 @@ function calcularProgreso(neto) {
   if (nivel < 100) {
     const umbralSiguiente = fase.min + (fase.max - fase.min) * Math.pow(nivel / 99, 3);
     const umbralActual = fase.min + (fase.max - fase.min) * Math.pow((nivel - 1) / 99, 3);
-    falta = Math.max(0, Math.ceil(umbralSiguiente - neto));
+    falta = Math.max(0, Math.ceil((umbralSiguiente - neto) * 100) / 100);
     meta = `el nivel ${nivel + 1}`;
     progreso = Math.min(1, Math.max(0, (neto - umbralActual) / (umbralSiguiente - umbralActual)));
   } else if (fase.numero < 5) {
