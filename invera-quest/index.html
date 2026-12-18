@@ -91,8 +91,8 @@
       <h2>Calculadora de inversiones 📈</h2>
       <label>Tipo de cálculo
         <select id="calcTipo">
-          <option value="simple">Inversión simple</option>
-          <option value="periodica">Inversión periódica</option>
+          <option value="simple">Inversión única</option>
+          <option value="periodica">Con aportaciones periódicas</option>
           <option value="meta">Meta de inversión</option>
         </select>
       </label>
@@ -128,9 +128,21 @@
       <label>Fecha de inicio
         <input id="invFecha" type="date" required>
       </label>
+      <label>¿De dónde sale el dinero?
+        <select id="invOrigen">
+          <option value="nuevo">Dinero nuevo (suma a mi patrimonio)</option>
+          <option value="efectivo">Desde mi Efectivo</option>
+          <option value="debito">Desde mi Débito</option>
+        </select>
+      </label>
       <button class="principal" type="submit">Activar inversión</button>
-      <ul class="historial" id="listaInversiones" style="margin-top:16px"></ul>
     </form>
+
+    <article class="tarjeta">
+      <h2>Mis inversiones activas 🌱</h2>
+      <ul class="historial" id="listaInversiones"></ul>
+      <p class="vacio" id="inversionesVacio">Aún no tienes inversiones activas. Tu dinero todavía duerme.</p>
+    </article>
   </section>
 
   <section id="tab-fases" class="tab">

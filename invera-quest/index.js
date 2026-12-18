@@ -179,6 +179,11 @@ function aplicarMovimiento(mov, revertir = false) {
 }
 
 function borrarMovimiento(id) {
+  const mov = estado.movimientos.find((m) => m.id === id);
+  if (mov && mov.inversionId) {
+    alert("Este movimiento pertenece a una inversión activa. Usa Retirar en la pestaña Inversiones para que todo cuadre.");
+    return;
+  }
   const indice = estado.movimientos.findIndex((m) => m.id === id);
   if (indice < 0) return;
   aplicarMovimiento(estado.movimientos[indice], true);
@@ -282,12 +287,14 @@ function aplicarInteresCompuesto() {
   estado.inversionesActivas.forEach((inv) => {
     const dias = (ahora - inv.ultimoCorte) / 86400000;
     if (dias <= 0) return;
-    const interes = Math.floor(inv.monto * (Math.pow(1 + inv.tasaAnual / 100, dias / 365) - 1) * 100) / 100;
+    const ganado = inv.monto * (Math.pow(1 + inv.tasaAnual / 100, dias / 365) - 1) + (inv.pendiente || 0);
+    const interes = Math.floor(ganado * 100) / 100;
     if (interes < 0.01) return;
+    inv.pendiente = ganado - interes;
     inv.monto += interes;
     inv.ultimoCorte = ahora;
     const mov = { id: ahora + Math.random(), tipo: "ingreso", categoria: "inversiones",
-      monto: interes, nota: "Interés compuesto 📈", fecha: new Date().toISOString() };
+      monto: interes, nota: "Interés compuesto 📈", fecha: new Date().toISOString(), inversionId: inv.id };
     aplicarMovimiento(mov);
     estado.movimientos.push(mov);
     cambios = true;
@@ -298,6 +305,7 @@ function aplicarInteresCompuesto() {
 function renderInversiones() {
   const lista = $("listaInversiones");
   lista.innerHTML = "";
+  $("inversionesVacio").style.display = estado.inversionesActivas.length ? "none" : "block";
   estado.inversionesActivas.forEach((inv) => {
     const li = document.createElement("li");
     const texto = document.createElement("div");
@@ -311,9 +319,20 @@ function renderInversiones() {
     boton.className = "borrar";
     boton.textContent = "Retirar";
     boton.addEventListener("click", () => {
+      aplicarInteresCompuesto();
+      const actual = estado.inversionesActivas.find((i) => i.id === inv.id) || inv;
+      const monto = Math.round(actual.monto * 100) / 100;
+      estado.saldos.inversiones -= monto;
+      estado.saldos.efectivo += monto;
+      estado.movimientos.push(
+        { id: Date.now(), tipo: "gasto", categoria: "inversiones", monto,
+          nota: "Inversión retirada 🌱", fecha: new Date().toISOString(), inversionId: inv.id },
+        { id: Date.now() + 1, tipo: "ingreso", categoria: "efectivo", monto,
+          nota: "Inversión retirada 🌱", fecha: new Date().toISOString(), inversionId: inv.id });
       estado.inversionesActivas = estado.inversionesActivas.filter((i) => i.id !== inv.id);
       guardarEstado();
       renderInversiones();
+      render(true);
     });
     li.append(texto, boton);
     lista.appendChild(li);
@@ -327,9 +346,24 @@ $("formInversionActiva").addEventListener("submit", (evento) => {
   const fechaInicio = $("invFecha").value;
   if (!Number.isFinite(monto) || monto <= 0 || !Number.isFinite(tasaAnual) || tasaAnual <= 0 || !fechaInicio) return;
   const inicio = new Date(`${fechaInicio}T12:00:00`).getTime();
-  estado.inversionesActivas.push({ id: Date.now(), monto, tasaAnual, fechaInicio, ultimoCorte: inicio });
-  const mov = { id: Date.now() + 1, tipo: "ingreso", categoria: "inversiones",
-    monto, nota: "Inversión registrada 🌱", fecha: new Date().toISOString() };
+  if (inicio > Date.now()) {
+    alert("La fecha de inicio no puede ser futura: esa inversión todavía no existe.");
+    return;
+  }
+  const origen = $("invOrigen").value;
+  if (origen !== "nuevo" && estado.saldos[origen] < monto) {
+    alert(`No te alcanza en ${origen === "efectivo" ? "Efectivo" : "Débito"}: tienes ${formato.format(estado.saldos[origen])}.`);
+    return;
+  }
+  const invId = Date.now();
+  estado.inversionesActivas.push({ id: invId, monto, tasaAnual, fechaInicio, ultimoCorte: inicio, pendiente: 0 });
+  if (origen !== "nuevo") {
+    estado.saldos[origen] -= monto;
+    estado.movimientos.push({ id: invId + 2, tipo: "gasto", categoria: origen,
+      monto, nota: "Inversión registrada 🌱", fecha: new Date().toISOString(), inversionId: invId });
+  }
+  const mov = { id: invId + 1, tipo: "ingreso", categoria: "inversiones",
+    monto, nota: "Inversión registrada 🌱", fecha: new Date().toISOString(), inversionId: invId };
   aplicarMovimiento(mov);
   estado.movimientos.push(mov);
   guardarEstado();
