@@ -65,6 +65,11 @@ const VALORES = {
 };
 const VOCALES = ["A", "E", "I", "O", "U"];
 const ARTICULOS_PREPOSICIONES = ["DE", "DEL", "LA", "LAS", "LOS", "Y", "VAN", "VON"];
+// Partículas que se omiten cuando abren un apellido compuesto
+const PARTICULAS_APELLIDO = [
+    ...ARTICULOS_PREPOSICIONES,
+    "DA", "DAS", "DER", "DI", "DIE", "DD", "EL", "LE", "LES", "MAC", "MC",
+];
 const NOMBRES_COMUNES = ["JOSE", "MARIA", "MA", "M", "J"];
 const PALABRAS_INAPROPIADAS = new Set([
     "BACA",
@@ -179,10 +184,13 @@ function obtenerDatosLimpios(
             .replace(/Ö/g, "O")
             .replace(/Ü/g, "U");
 
+        // Abreviaturas de María/José: el punto no cuenta como carácter especial
+        limpio = limpio.replace(/\bMA\./g, "MA").replace(/\b[ MJ]\./g, (m) => m.charAt(0));
         // Conservar la Ñ: en la CURP se sustituye por X al tomar
         // iniciales y consonantes internas, no se elimina.
-        // Los guiones separan palabras compuestas.
-        limpio = limpio.replace(/[-/]/g, " ");
+        // Apóstrofo, guion, diagonal o punto dentro de una palabra ocupan
+        // una posición de la clave y se escriben X (ej. O'Hara -> consonante X).
+        limpio = limpio.replace(/['’`´.\-/]/g, "X");
         limpio = limpio.replace(/[^A-ZÑ ]/g, "");
 
         // Limpiar espacios múltiples y bordes
@@ -218,13 +226,11 @@ function obtenerDatosLimpios(
 
     // 5. Filtrar apellidos
     let apPaternoFinal =
-        apellidoPaterno.filter(
-            (ap) => !ARTICULOS_PREPOSICIONES.includes(ap),
-        )[0] || "";
+        apellidoPaterno.filter((ap) => !PARTICULAS_APELLIDO.includes(ap))[0] ||
+        "";
     let apMaternoFinal =
-        apellidoMaterno.filter(
-            (am) => !ARTICULOS_PREPOSICIONES.includes(am),
-        )[0] || "";
+        apellidoMaterno.filter((am) => !PARTICULAS_APELLIDO.includes(am))[0] ||
+        "";
 
     return [apPaternoFinal, apMaternoFinal, nombrePrincipal];
 }
@@ -248,14 +254,12 @@ function limpiarApellidos(apellidoPaternoRaw, apellidoMaternoRaw) {
     // Si el array queda vacío, devolvemos cadena vacía ""
 
     let apPaternoLimpio =
-        apPaternoArray.filter(
-            (word) => !ARTICULOS_PREPOSICIONES.includes(word),
-        )[0] || "";
+        apPaternoArray.filter((word) => !PARTICULAS_APELLIDO.includes(word))[0] ||
+        "";
 
     let apMaternoLimpio =
-        apMaternoArray.filter(
-            (word) => !ARTICULOS_PREPOSICIONES.includes(word),
-        )[0] || "";
+        apMaternoArray.filter((word) => !PARTICULAS_APELLIDO.includes(word))[0] ||
+        "";
 
     return [apPaternoLimpio, apMaternoLimpio];
 }
@@ -423,7 +427,27 @@ function mostrarResultado(curp, aviso) {
     const valor = document.createElement("strong");
     valor.className = "resultado-valor";
     valor.textContent = curp;
-    resultado.append(etiqueta, valor);
+    const copiar = document.createElement("button");
+    copiar.type = "button";
+    copiar.className = "btn-copiar";
+    copiar.textContent = "Copiar CURP";
+    copiar.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(curp);
+        } catch (error) {
+            const temporal = document.createElement("textarea");
+            temporal.value = curp;
+            document.body.appendChild(temporal);
+            temporal.select();
+            document.execCommand("copy");
+            temporal.remove();
+        }
+        copiar.textContent = "¡Copiada! ✓";
+        window.setTimeout(() => {
+            copiar.textContent = "Copiar CURP";
+        }, 2200);
+    });
+    resultado.append(etiqueta, valor, copiar);
     if (aviso) {
         const nota = document.createElement("span");
         nota.className = "resultado-nota";
@@ -433,9 +457,9 @@ function mostrarResultado(curp, aviso) {
 }
 
 function obtenerDiferenciadorHomonimia(fechaInput, indiceRegistro) {
-    // Obtener el año completo de la fecha (ej. 1995, 2005)
-    const fechaObj = new Date(fechaInput);
-    const anioCompleto = fechaObj.getFullYear();
+    // Leer el año directo del texto "YYYY-MM-DD": pasarlo por Date lo
+    // interpreta en UTC y el 01/01/2000 caía en 1999 en horario de México.
+    const anioCompleto = parseInt(String(fechaInput).slice(0, 4), 10);
 
     // Determinar qué array usar según el año
     if (anioCompleto <= 1999) {
