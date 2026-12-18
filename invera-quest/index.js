@@ -3,11 +3,11 @@
 
 const FASES = [
   { numero: 0, nombre: "Muerto de hambre", min: -Infinity, max: 0 },
-  { numero: 1, nombre: "Pobre", min: 1, max: 100000 },
-  { numero: 2, nombre: "Junior", min: 100001, max: 1000000 },
-  { numero: 3, nombre: "Rico", min: 1000001, max: 10000000 },
-  { numero: 4, nombre: "Magnate", min: 10000001, max: 100000000 },
-  { numero: 5, nombre: "Leyenda", min: 100000001, max: 1000000000 },
+  { numero: 1, nombre: "Pobre", min: 0, max: 100000 },
+  { numero: 2, nombre: "Junior", min: 100000, max: 1000000 },
+  { numero: 3, nombre: "Rico", min: 1000000, max: 10000000 },
+  { numero: 4, nombre: "Magnate", min: 10000000, max: 100000000 },
+  { numero: 5, nombre: "Leyenda", min: 100000000, max: 1000000000 },
 ];
 
 const MENSAJES = {
@@ -85,7 +85,7 @@ function calcularProgreso(neto) {
       falta: deuda + 1, meta: "salir de la Fase 0",
     };
   }
-  const fase = FASES.find((f) => neto >= f.min && neto <= f.max) || FASES[FASES.length - 1];
+  const fase = FASES.find((f) => neto > f.min && neto <= f.max) || FASES[FASES.length - 1];
   const fraccion = Math.min(1, (neto - fase.min) / (fase.max - fase.min));
   const nivel = Math.min(100, 1 + Math.floor(99 * Math.cbrt(fraccion)));
   let falta = null, meta = null, progreso = 1;
@@ -144,9 +144,12 @@ function render(nuevoMensaje = false) {
     const signo = mov.tipo === "ingreso" ? "+" : "−";
     const clase = mov.tipo === "ingreso" ? "positivo" : "negativo";
     const nombres = { efectivo: "Efectivo", debito: "Débito", inversiones: "Inversiones", credito: "Crédito" };
-    li.innerHTML = `<div><strong>${mov.nota || (mov.tipo === "ingreso" ? "Ingreso" : "Gasto")}</strong>
-      <small>${nombres[mov.categoria]} · ${new Date(mov.fecha).toLocaleDateString("es-MX")}</small></div>
+    const titulo = document.createElement("strong");
+    titulo.textContent = mov.nota || (mov.tipo === "ingreso" ? "Ingreso" : "Gasto");
+    li.innerHTML = `<div></div>
       <span class="monto ${clase}">${signo}${formato.format(mov.monto)}</span>`;
+    li.querySelector("div").append(titulo, document.createElement("small"));
+    li.querySelector("small").textContent = `${nombres[mov.categoria]} · ${new Date(mov.fecha).toLocaleDateString("es-MX")}`;
     const boton = document.createElement("button");
     boton.type = "button";
     boton.className = "borrar";
@@ -159,7 +162,7 @@ function render(nuevoMensaje = false) {
   $("mapaFases").innerHTML = FASES.map((f) => {
     const rango = f.numero === 0
       ? "$0 o menos · niveles negativos según tu deuda"
-      : `${formato.format(f.min)} a ${formato.format(f.max)} · 100 niveles`;
+      : `Más de ${formato.format(f.min)} y hasta ${formato.format(f.max)} · 100 niveles`;
     return `<div class="fase-mapa ${f.numero === fase.numero ? "actual" : ""}">
       <strong>Fase ${f.numero} · ${f.nombre}${f.numero === fase.numero ? " ← estás aquí" : ""}</strong>
       <span>${rango}</span></div>`;
