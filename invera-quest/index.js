@@ -1,14 +1,13 @@
 // Invera Quest — Deuda o Gloria · Nivel 100: Finanzas RPG
 // Motor de niveles: curva progresiva de Rimeck dentro de cada fase de riqueza.
-// Exponente 2 dentro de las fases para que los primeros niveles no cuesten centavos.
+// Exponente por fase: suave en Pobre, más exigente desde Junior.
 
 const FASES = [
-  { numero: 0, nombre: "Muerto de hambre", min: -Infinity, max: 0 },
-  { numero: 1, nombre: "Pobre", min: 0, max: 100000 },
-  { numero: 2, nombre: "Junior", min: 100000, max: 1000000 },
-  { numero: 3, nombre: "Rico", min: 1000000, max: 10000000 },
-  { numero: 4, nombre: "Magnate", min: 10000000, max: 100000000 },
-  { numero: 5, nombre: "Leyenda", min: 100000000, max: 1000000000 },
+  { numero: 0, nombre: "Muerto de hambre", min: -Infinity, max: 0, exponente: 2 },
+  { numero: 1, nombre: "Pobre", min: 0, max: 100000, exponente: 2 },
+  { numero: 2, nombre: "Junior", min: 100000, max: 1000000, exponente: 1.5 },
+  { numero: 3, nombre: "Rico", min: 1000000, max: 10000000, exponente: 1.5 },
+  { numero: 4, nombre: "Magnate", min: 10000000, max: 1000000000, exponente: 1.5 },
 ];
 
 const MENSAJES = {
@@ -83,21 +82,21 @@ function calcularProgreso(neto) {
     return {
       fase: FASES[0], nivel,
       progreso: Math.min(1, Math.cbrt(Math.min(deuda, 100000) / 100000)),
-      falta: deuda + 1, meta: "salir de la Fase 0",
+      falta: deuda + 0.01, meta: "salir de la Fase 0",
     };
   }
   const fase = FASES.find((f) => neto > f.min && neto <= f.max) || FASES[FASES.length - 1];
   const fraccion = Math.min(1, (neto - fase.min) / (fase.max - fase.min));
-  const nivel = Math.min(100, 1 + Math.floor(99 * Math.sqrt(fraccion)));
+  const nivel = Math.min(100, 1 + Math.floor(99 * Math.pow(fraccion, 1 / fase.exponente)));
   let falta = null, meta = null, progreso = 1;
   if (nivel < 100) {
-    const umbralSiguiente = fase.min + (fase.max - fase.min) * Math.pow(nivel / 99, 2);
-    const umbralActual = fase.min + (fase.max - fase.min) * Math.pow((nivel - 1) / 99, 2);
+    const umbralSiguiente = fase.min + (fase.max - fase.min) * Math.pow(nivel / 99, fase.exponente);
+    const umbralActual = fase.min + (fase.max - fase.min) * Math.pow((nivel - 1) / 99, fase.exponente);
     falta = Math.max(0, Math.ceil((umbralSiguiente - neto) * 100) / 100);
     meta = `el nivel ${nivel + 1}`;
     progreso = Math.min(1, Math.max(0, (neto - umbralActual) / (umbralSiguiente - umbralActual)));
-  } else if (fase.numero < 5) {
-    falta = fase.max + 1 - neto;
+  } else if (fase.numero < 4) {
+    falta = fase.max + 0.01 - neto;
     meta = `ascender a la Fase ${fase.numero + 1} · ${FASES[fase.numero + 1].nombre}`;
   }
   return { fase, nivel, progreso, falta, meta };
