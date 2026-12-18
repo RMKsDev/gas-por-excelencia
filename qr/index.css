@@ -267,7 +267,7 @@ body::before {
     width: 100%;
     min-width: 0;
 }
-.fila-telefono .tel-tipo { flex: 0 1 118px; min-width: 0; font-size: 0.85rem; }
+.fila-telefono .tel-tipo { flex: 0 0 134px; min-width: 0; font-size: 0.9rem; padding-inline: 10px; }
 .fila-telefono .tel-numero { flex: 1 1 auto; min-width: 0; }
 
 .btn-borrar-tel {
