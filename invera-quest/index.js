@@ -1,5 +1,6 @@
 // Invera Quest — Deuda o Gloria · Nivel 100: Finanzas RPG
-// Motor de niveles: curva cúbica de Rimeck dentro de cada fase de riqueza.
+// Motor de niveles: curva progresiva de Rimeck dentro de cada fase de riqueza.
+// Exponente 2 dentro de las fases para que los primeros niveles no cuesten centavos.
 
 const FASES = [
   { numero: 0, nombre: "Muerto de hambre", min: -Infinity, max: 0 },
@@ -87,11 +88,11 @@ function calcularProgreso(neto) {
   }
   const fase = FASES.find((f) => neto > f.min && neto <= f.max) || FASES[FASES.length - 1];
   const fraccion = Math.min(1, (neto - fase.min) / (fase.max - fase.min));
-  const nivel = Math.min(100, 1 + Math.floor(99 * Math.cbrt(fraccion)));
+  const nivel = Math.min(100, 1 + Math.floor(99 * Math.sqrt(fraccion)));
   let falta = null, meta = null, progreso = 1;
   if (nivel < 100) {
-    const umbralSiguiente = fase.min + (fase.max - fase.min) * Math.pow(nivel / 99, 3);
-    const umbralActual = fase.min + (fase.max - fase.min) * Math.pow((nivel - 1) / 99, 3);
+    const umbralSiguiente = fase.min + (fase.max - fase.min) * Math.pow(nivel / 99, 2);
+    const umbralActual = fase.min + (fase.max - fase.min) * Math.pow((nivel - 1) / 99, 2);
     falta = Math.max(0, Math.ceil((umbralSiguiente - neto) * 100) / 100);
     meta = `el nivel ${nivel + 1}`;
     progreso = Math.min(1, Math.max(0, (neto - umbralActual) / (umbralSiguiente - umbralActual)));
