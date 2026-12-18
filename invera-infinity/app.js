@@ -45,7 +45,12 @@
         return;
       }
 
-      showStatus("El acceso a Invera Infinity estará disponible muy pronto.");
+      /* Acceso de demostración: aún no hay autenticación real.
+         Al escribir usuario y contraseña se entra al carrusel de proyectos. */
+      showStatus("Bienvenido a Invera Infinity.");
+      window.setTimeout(function () {
+        window.location.href = "proyectos/";
+      }, 450);
     });
   }
 

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Proyectos de Invera Infinity — Una era para invertir con infinitas posibilidades.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#03142f">
+  <title>Proyectos | Invera Infinity</title>
+  <link rel="stylesheet" href="proyectos.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="bg-glow bg-glow--one"></div>
+    <div class="bg-glow bg-glow--two"></div>
+    <div class="bg-infinity">∞</div>
+    <div class="bg-scan"></div>
+    <span class="circuit circuit--one"></span>
+    <span class="circuit circuit--two"></span>
+    <span class="circuit circuit--three"></span>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="../" aria-label="Invera Infinity, volver al acceso">
+      <span class="brand__emblem" aria-hidden="true">∞</span>
+      <span class="brand__name">INVERA <span>INFINITY</span></span>
+    </a>
+    <a class="logout" href="../">Cerrar sesión</a>
+  </header>
+
+  <main class="stage">
+    <section class="intro" aria-labelledby="titulo-proyectos">
+      <p class="intro__eyebrow">Matriz de proyectos</p>
+      <h1 id="titulo-proyectos">Proyectos</h1>
+      <p class="intro__text">Desliza para explorar las herramientas y cadenas que nacen dentro de Invera Infinity.</p>
+    </section>
+
+    <section class="carousel" aria-label="Carrusel de proyectos">
+      <button class="carousel__arrow" id="prev-btn" type="button" aria-label="Proyecto anterior">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+
+      <div class="carousel__viewport" id="viewport">
+        <div class="carousel__track" id="track">
+          <article class="card is-active">
+            <div class="card__edge" aria-hidden="true"></div>
+            <div class="card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                <path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"></path>
+              </svg>
+            </div>
+            <p class="card__status"><span class="card__dot" aria-hidden="true"></span>Proyecto activo</p>
+            <h2>Generador de tarjeta QR</h2>
+            <p class="card__text">Crea una tarjeta de contacto vCard con código QR y descárgala como imagen PNG o archivo .vcf, directo desde tu navegador.</p>
+            <ul class="card__tags" aria-label="Características">
+              <li>vCard</li>
+              <li>Código QR</li>
+              <li>PNG · .vcf</li>
+            </ul>
+            <a class="card__button" href="../../qr/">Abrir proyecto <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+      </div>
+
+      <button class="carousel__arrow" id="next-btn" type="button" aria-label="Proyecto siguiente">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+      </button>
+    </section>
+
+    <div class="carousel__dots" id="dots" aria-label="Posición en el carrusel"></div>
+  </main>
+
+  <footer class="footer">
+    <span>© 2026 Invera Infinity</span>
+    <span class="footer__dot" aria-hidden="true"></span>
+    <span>Infinitas posibilidades</span>
+  </footer>
+
+  <script src="proyectos.js"></script>
+</body>
+</html>

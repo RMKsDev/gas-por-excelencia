@@ -1,200 +1,308 @@
+/* Generador vCard QR — adaptado a la línea visual aprobada de Invera Infinity:
+   azul marino profundo y blanco; el dorado solo sutilmente en marcos y anillos. */
+:root {
+    --navy-950: #020d21;
+    --navy-900: #03142f;
+    --navy-800: #06204a;
+    --navy-700: #0a2f66;
+    --gold-400: #e7c25e;
+    --gold-500: #d4a72c;
+    --white: #ffffff;
+    --ink-soft: rgba(255, 255, 255, 0.72);
+    --ink-faint: rgba(255, 255, 255, 0.5);
+    --line: rgba(255, 255, 255, 0.16);
+    --line-gold: rgba(231, 194, 94, 0.42);
+}
+
+* { box-sizing: border-box; }
+
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: #f0f2f5;
+    font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    color: var(--white);
+    background:
+        radial-gradient(1100px 650px at 50% -10%, rgba(10, 47, 102, 0.95), transparent 62%),
+        radial-gradient(800px 520px at 88% 108%, rgba(212, 167, 44, 0.07), transparent 60%),
+        linear-gradient(160deg, var(--navy-900) 0%, var(--navy-950) 58%, #010814 100%);
     margin: 0;
     min-height: 100vh;
     display: flex;
     justify-content: center;
-    align-items: center;
-    padding: 20px;
-    box-sizing: border-box;
+    align-items: flex-start;
+    padding: 34px 18px 48px;
+    overflow-x: hidden;
 }
 
-.app-container {
-    display: flex;
-    gap: 30px;
-    background: white;
-    padding: 30px;
-    border-radius: 20px;
-    box-shadow: 0 10px 25px rgba(109, 76, 255, 0.2);
-    border: 2px solid #6d4aff;
-    flex-wrap: wrap; /* Para que en móvil se apilen */
-    justify-content: center;
+/* Retícula cyberpunk tenue, igual que el login */
+body::before {
+    content: "";
+    position: fixed;
+    inset: -20%;
+    pointer-events: none;
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 54px 54px;
+    transform: perspective(700px) rotateX(58deg) translateY(18%);
+    transform-origin: center bottom;
+    mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent 72%);
+    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent 72%);
 }
+
+/* Tarjeta 3D de cristal */
+.app-container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 38px;
+    width: min(100%, 960px);
+    padding: 34px 38px;
+    border-radius: 28px;
+    background:
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 38%, rgba(3, 20, 47, 0.18) 100%),
+        rgba(6, 32, 74, 0.34);
+    border: 1px solid var(--line-gold);
+    box-shadow:
+        26px 32px 64px rgba(0, 0, 0, 0.58),
+        10px 14px 30px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    flex-wrap: wrap;
+    justify-content: center;
+    transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.app-container:hover { border-color: rgba(231, 194, 94, 0.62); }
 
 .panel-formulario {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    min-width: 260px;
+    gap: 13px;
+    width: min(100%, 440px);
+    min-width: 0;
 }
 
-.panel-formulario h1 { font-size: 1.3rem; color: #333; margin: 0; }
-.subtitulo { font-size: 0.85rem; color: #888; margin: 0 0 10px 0; }
+.volver {
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s ease, transform 0.2s ease;
+    align-self: flex-start;
+}
+.volver:hover { color: var(--white); transform: translateX(-3px); }
 
-.panel-formulario label {
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.32em;
+    color: var(--white);
+}
+.marca span:last-child { color: var(--ink-soft); font-weight: 400; }
+.marca-simbolo {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--line-gold);
+    color: var(--gold-400);
+    font-size: 1.15rem;
+    letter-spacing: 0;
+    background: rgba(3, 20, 47, 0.55);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.panel-formulario h1 {
+    font-size: 1.65rem;
+    line-height: 1.15;
+    color: var(--white);
+    margin: 4px 0 0;
+    letter-spacing: 0.01em;
+}
+.subtitulo { font-size: 0.92rem; color: var(--ink-soft); margin: 0 0 8px; }
+
+.panel-formulario label,
+.etiqueta-grupo {
     font-size: 0.8rem;
-    color: #555;
-    font-weight: bold;
+    color: var(--ink-soft);
+    font-weight: 600;
+    letter-spacing: 0.04em;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
 }
 
-.panel-formulario input {
-    padding: 8px 10px;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    font-size: 0.9rem;
+.panel-formulario input,
+.panel-formulario select,
+.fila-telefono .tel-tipo,
+.fila-telefono .tel-numero {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 1rem;
+    font-family: inherit;
+    color: var(--white);
+    background: rgba(2, 13, 33, 0.55);
     outline: none;
-    transition: border-color 0.2s;
+    transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
-.panel-formulario input:focus {
-    border-color: #6d4aff;
+.panel-formulario input::placeholder { color: var(--ink-faint); }
+
+.panel-formulario input:hover,
+.panel-formulario select:hover,
+.fila-telefono .tel-numero:hover { border-color: rgba(255, 255, 255, 0.34); }
+
+.panel-formulario input:focus,
+.panel-formulario select:focus,
+.fila-telefono .tel-numero:focus,
+.fila-telefono .tel-tipo:focus {
+    border-color: rgba(255, 255, 255, 0.65);
+    background: rgba(6, 32, 74, 0.65);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1), 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.panel-formulario select option { color: var(--navy-900); }
+.panel-formulario input[type="date"] { color-scheme: dark; }
+.panel-formulario input[type="color"] {
+    height: 46px;
+    padding: 5px;
+    cursor: pointer;
 }
 
 .panel-formulario hr {
     border: none;
-    border-top: 1px dashed #ddd;
-    margin: 8px 0;
+    border-top: 1px solid var(--line);
+    margin: 10px 0 4px;
 }
 
 .panel-preview {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 15px;
+    justify-content: flex-start;
+    gap: 16px;
+    padding-top: 64px;
+}
+
+.preview-etiqueta {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
 }
 
 #qrcode {
-    padding: 15px;
-    background: white;
-    border-radius: 12px;
-    border: 1px dashed #6d4aff;
+    padding: 16px;
+    background: var(--white);
+    border-radius: 20px;
+    border: 1px solid var(--line-gold);
+    box-shadow:
+        18px 22px 44px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
+#qrcode:hover {
+    transform: translateY(-4px);
+    box-shadow: 24px 30px 54px rgba(0, 0, 0, 0.55);
+}
+#qrcode canvas, #qrcode img, #qrcode svg { display: block; max-width: 100%; height: auto; }
 
-/* Botón (reutiliza el que ya tenías) */
+/* Botón principal: blanco con texto azul marino, como el login aprobado */
 .btn-download {
-    background: linear-gradient(135deg, #6d4aff, #8c6aff);
-    color: white;
-    border: none;
-    padding: 12px 24px;
-    border-radius: 50px;
-    font-size: 0.9rem;
-    font-weight: bold;
+    background: var(--white);
+    color: var(--navy-900);
+    border: 1px solid var(--white);
+    padding: 13px 28px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    font-family: inherit;
     cursor: pointer;
-    box-shadow: 0 4px 10px rgba(109, 76, 255, 0.3);
-    transition: all 0.3s ease;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
 }
-
-.btn-download:hover {
+.btn-download:hover:not(:disabled) {
     transform: translateY(-2px);
-    box-shadow: 0 6px 15px rgba(109, 76, 255, 0.5);
+    box-shadow: 0 20px 38px rgba(0, 0, 0, 0.5);
 }
 
-/* Grupo de teléfonos */
-.grupo-telefonos {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+/* Botones secundarios de cristal */
+.btn-secundario {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--white);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+}
+.btn-secundario:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.55);
+    transform: translateY(-2px);
 }
 
-.etiqueta-grupo {
-    font-size: 0.8rem;
-    color: #555;
-    font-weight: bold;
-}
+.grupo-telefonos { display: flex; flex-direction: column; gap: 8px; }
+.grupo-telefonos .btn-secundario { align-self: flex-start; }
 
 .fila-telefono {
     display: flex;
-    gap: 6px;
+    gap: 7px;
     align-items: center;
     width: 100%;
     min-width: 0;
 }
-
-.fila-telefono .tel-tipo {
-    flex: 0 1 110px;
-    min-width: 0;
-    padding: 8px;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    font-size: 0.8rem;
-    background: white;
-}
-
-.fila-telefono .tel-numero {
-    flex: 1 1 auto;
-    width: 100%;
-    min-width: 0;
-    padding: 8px 10px;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    outline: none;
-}
-
-.fila-telefono .tel-numero:focus {
-    border-color: #6d4aff;
-}
+.fila-telefono .tel-tipo { flex: 0 1 118px; min-width: 0; font-size: 0.85rem; }
+.fila-telefono .tel-numero { flex: 1 1 auto; min-width: 0; }
 
 .btn-borrar-tel {
     flex: 0 0 auto;
-    background: #ffe5e5;
-    color: #d63333;
-    border: none;
-    border-radius: 8px;
-    padding: 8px 10px;
+    background: rgba(255, 107, 107, 0.12);
+    color: #ffb3b3;
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    border-radius: 12px;
+    padding: 10px 12px;
     cursor: pointer;
-    font-weight: bold;
-    transition: background 0.2s;
+    font-weight: 700;
+    font-family: inherit;
+    transition: background 0.2s ease, transform 0.2s ease;
 }
+.btn-borrar-tel:hover { background: rgba(255, 107, 107, 0.24); transform: translateY(-1px); }
 
-.btn-borrar-tel:hover {
-    background: #ffcccc;
+.mensaje {
+    color: #ffb3b3;
+    font-size: 0.87rem;
+    font-weight: 600;
+    margin: 0;
+    max-width: 310px;
+    text-align: center;
 }
-
-/* Botones secundarios (agregar teléfono, descargar vcf) */
-.btn-secundario {
-    background: white;
-    color: #6d4aff;
-    border: 2px solid #6d4aff;
-    padding: 8px 16px;
-    border-radius: 50px;
-    font-size: 0.85rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.btn-secundario:hover {
-    background: #f0ecff;
-}
-
-/* Select del estilo */
-.panel-formulario select {
-    padding: 8px 10px;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    background: white;
-    outline: none;
-}
-
-.panel-formulario select:focus {
-    border-color: #6d4aff;
-}
-/* Ajustes de la reorganización en laboratorio */
-* { box-sizing: border-box; }
-.app-container { width: min(100%, 920px); }
-.panel-formulario { width: min(100%, 420px); min-width: 0; }
-.panel-formulario input,
-.panel-formulario select,
-.fila-telefono .tel-numero { font-size: 1rem; }
-.volver { color: #6d4aff; font-size: 0.85rem; font-weight: bold; text-decoration: none; }
-.volver:hover { text-decoration: underline; }
-.mensaje { color: #b42318; font-size: 0.85rem; font-weight: bold; margin: 0; max-width: 300px; text-align: center; }
 .mensaje:empty { display: none; }
-button:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
+
+button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; box-shadow: none; }
+
+@media (max-width: 760px) {
+    body { padding: 20px 12px 36px; }
+    .app-container { padding: 26px 20px; gap: 26px; border-radius: 24px; }
+    .panel-preview { padding-top: 4px; width: 100%; }
+    .btn-download, .panel-preview .btn-secundario { width: min(100%, 320px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+}
