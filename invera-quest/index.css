@@ -72,3 +72,5 @@ button.principal{
 .fase-mapa span{color:var(--muted);font-size:.9rem}
 footer{text-align:center;color:var(--muted);font-size:.82rem;margin-top:8px}
 @media (max-width:520px){h1{font-size:1.7rem}.nivel{font-size:2.5rem}.tabs button{font-size:.82rem}}
+
+.en-rojo{color:#ff4d4d !important}

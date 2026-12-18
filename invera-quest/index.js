@@ -41,12 +41,6 @@ const MENSAJES = {
     "Nivel magnate: tus lujos ya son tema de conversación 😎.",
     "Puedes empezar a considerar tu retiro anticipado 🏖️.",
   ],
-  5: [
-    "Los bancos se inclinan cuando entras 🏦.",
-    "Nivel leyenda: la banca mundial te teme 😱.",
-    "Ya puedes mandar a construir tu propia luna artificial 🌙.",
-    "Tu dinero tiene más poder que tu opinión 😏. Úsalo bien.",
-  ],
 };
 
 const CLAVE = "inveraQuestV1";
@@ -78,10 +72,11 @@ function patrimonioNeto(saldos) {
 function calcularProgreso(neto) {
   if (neto <= 0) {
     const deuda = Math.abs(neto);
-    const nivel = neto === 0 ? 0 : -Math.max(1, Math.ceil(100 * Math.cbrt(Math.min(deuda, 100000) / 100000)));
+    // Escala logarítmica hasta Nivel -300: cada x10 de deuda baja 50 niveles.
+    const nivel = neto === 0 ? 0 : -Math.min(300, Math.max(1, Math.ceil(50 * Math.log10(1 + deuda / 100))));
     return {
       fase: FASES[0], nivel,
-      progreso: Math.min(1, Math.cbrt(Math.min(deuda, 100000) / 100000)),
+      progreso: Math.min(1, Math.abs(nivel) / 300),
       falta: deuda + 0.01, meta: "salir de la Fase 0",
     };
   }
@@ -126,9 +121,13 @@ function render(nuevoMensaje = false) {
   $("patrimonioNeto").textContent = formato.format(neto);
   $("barraProgreso").style.width = `${Math.round(progreso * 100)}%`;
   $("siguienteNivel").textContent = falta === null
-    ? "Nivel máximo de la leyenda. El reino es tuyo 👑"
+    ? "Nivel máximo de Magnate. El reino es tuyo 👑"
     : `Te faltan ${formato.format(falta)} para ${meta}`;
-  if (nuevoMensaje || !$("mensajeSarcastico").textContent) {
+  $("nivelNumero").classList.toggle("en-rojo", nivel < 0);
+  $("patrimonioNeto").classList.toggle("en-rojo", neto < 0);
+  if (nivel <= -300) {
+    $("mensajeSarcastico").textContent = "Ruina total 💀 Reiníciate cambiando de nombre.";
+  } else if (nuevoMensaje || !$("mensajeSarcastico").textContent) {
     $("mensajeSarcastico").textContent = mensajePara(fase.numero);
   }
   $("saldoEfectivo").textContent = formato.format(estado.saldos.efectivo);
@@ -161,7 +160,7 @@ function render(nuevoMensaje = false) {
 
   $("mapaFases").innerHTML = FASES.map((f) => {
     const rango = f.numero === 0
-      ? "$0 o menos · niveles negativos según tu deuda"
+      ? "$0 o menos · niveles negativos hasta -300 según tu deuda"
       : `Más de ${formato.format(f.min)} y hasta ${formato.format(f.max)} · 100 niveles`;
     return `<div class="fase-mapa ${f.numero === fase.numero ? "actual" : ""}">
       <strong>Fase ${f.numero} · ${f.nombre}${f.numero === fase.numero ? " ← estás aquí" : ""}</strong>
@@ -207,6 +206,10 @@ $("formMovimiento").addEventListener("submit", (evento) => {
     nota: $("nota").value.trim(),
     fecha: new Date().toISOString(),
   };
+  if (mov.categoria === "credito" && mov.tipo === "ingreso" && mov.monto > estado.saldos.credito) {
+    alert(`No puedes pagar más de lo que debes. Tu deuda actual es ${formato.format(estado.saldos.credito)}.`);
+    return;
+  }
   aplicarMovimiento(mov);
   estado.movimientos.push(mov);
   guardarEstado();
