@@ -24,6 +24,7 @@
     <button type="button" data-tab="panel" class="activo">Panel</button>
     <button type="button" data-tab="registrar">Registrar</button>
     <button type="button" data-tab="historial">Historial</button>
+    <button type="button" data-tab="inversiones">Inversiones</button>
     <button type="button" data-tab="fases">Fases</button>
   </nav>
 
@@ -83,6 +84,53 @@
       <p class="vacio" id="historialVacio">Aún no hay movimientos. Tu leyenda empieza con el primer peso.</p>
       <button type="button" class="peligro" id="reiniciar">Reiniciar partida</button>
     </article>
+  </section>
+
+  <section id="tab-inversiones" class="tab">
+    <form class="tarjeta" id="formCalculadora">
+      <h2>Calculadora de inversiones 📈</h2>
+      <label>Tipo de cálculo
+        <select id="calcTipo">
+          <option value="simple">Inversión simple</option>
+          <option value="periodica">Inversión periódica</option>
+          <option value="meta">Meta de inversión</option>
+        </select>
+      </label>
+      <label id="campoInicial">Monto inicial
+        <input id="calcInicial" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 10000">
+      </label>
+      <label id="campoMensual" hidden>Aportación mensual
+        <input id="calcMensual" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 1000">
+      </label>
+      <label id="campoMeta" hidden>Meta futura deseada
+        <input id="calcMeta" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej. 100000">
+      </label>
+      <label>Tasa de interés anual (%)
+        <input id="calcTasa" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 10" required>
+      </label>
+      <label>Años
+        <input id="calcAnios" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej. 5" required>
+      </label>
+      <button class="principal" type="submit">Calcular mi futuro</button>
+      <p class="resultado" id="calcResultado"></p>
+      <p class="ayuda" id="calcProyeccion"></p>
+    </form>
+
+    <form class="tarjeta" id="formInversionActiva">
+      <h2>Mi inversión activa 🌱</h2>
+      <p class="ayuda">Registra tu inversión real: el monto se suma a tu cofre de Inversiones y el interés compuesto ganado se añadirá solo como ingreso cada vez que entres.</p>
+      <label>Monto invertido
+        <input id="invMonto" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej. 10000" required>
+      </label>
+      <label>Tasa de interés anual (%)
+        <input id="invTasa" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej. 10" required>
+      </label>
+      <label>Fecha de inicio
+        <input id="invFecha" type="date" required>
+      </label>
+      <button class="principal" type="submit">Activar inversión</button>
+      <ul class="historial" id="listaInversiones" style="margin-top:16px"></ul>
+    </form>
   </section>
 
   <section id="tab-fases" class="tab">

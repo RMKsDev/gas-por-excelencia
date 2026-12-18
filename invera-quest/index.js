@@ -226,3 +226,119 @@ $("reiniciar").addEventListener("click", () => {
 });
 
 render(true);
+
+// ─── Inversiones: calculadora de Rimeck + interés compuesto como ingreso ───
+estado.inversionesActivas = Array.isArray(estado.inversionesActivas) ? estado.inversionesActivas : [];
+
+function tasaMensual(tasaAnual) {
+  return Math.pow(1 + tasaAnual / 100, 1 / 12) - 1;
+}
+function valorFuturo(inicial, mensual, tasaAnual, anios) {
+  const r = tasaMensual(tasaAnual);
+  const n = Math.round(anios * 12);
+  const deInicial = inicial * Math.pow(1 + r, n);
+  const deAportaciones = r === 0 ? mensual * n : mensual * ((Math.pow(1 + r, n) - 1) / r);
+  return deInicial + deAportaciones;
+}
+
+$("calcTipo").addEventListener("change", () => {
+  const tipo = $("calcTipo").value;
+  $("campoMensual").hidden = tipo !== "periodica";
+  $("campoMeta").hidden = tipo !== "meta";
+});
+
+$("formCalculadora").addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  const tipo = $("calcTipo").value;
+  const inicial = parseFloat($("calcInicial").value) || 0;
+  const mensual = parseFloat($("calcMensual").value) || 0;
+  const meta = parseFloat($("calcMeta").value) || 0;
+  const tasa = parseFloat($("calcTasa").value) || 0;
+  const anios = parseFloat($("calcAnios").value) || 0;
+  if (anios <= 0) return;
+  if (tipo === "meta") {
+    const r = tasaMensual(tasa);
+    const n = Math.round(anios * 12);
+    const falta = meta - inicial * Math.pow(1 + r, n);
+    const necesaria = falta <= 0 ? 0 : (r === 0 ? falta / n : falta * r / (Math.pow(1 + r, n) - 1));
+    $("calcResultado").textContent = necesaria === 0
+      ? "📈 Tu monto inicial ya alcanza la meta solo con el interés compuesto."
+      : `📈 Necesitas invertir ${formato.format(necesaria)} MXN al mes para alcanzar tu meta.`;
+    $("calcProyeccion").textContent = "";
+    return;
+  }
+  const final = valorFuturo(inicial, tipo === "periodica" ? mensual : 0, tasa, anios);
+  const aportado = inicial + (tipo === "periodica" ? mensual * Math.round(anios * 12) : 0);
+  $("calcResultado").textContent = `💰 Tu inversión final será de ${formato.format(final)} MXN (aportaste ${formato.format(aportado)}; el interés puso ${formato.format(final - aportado)}).`;
+  $("calcProyeccion").textContent = [1, 5, 10].map((a) =>
+    `En ${a} año${a > 1 ? "s" : ""}: ${formato.format(valorFuturo(inicial, tipo === "periodica" ? mensual : 0, tasa, a))}`
+  ).join(" · ");
+});
+
+// Añade como ingreso el interés compuesto ganado desde el último corte.
+function aplicarInteresCompuesto() {
+  const ahora = Date.now();
+  let cambios = false;
+  estado.inversionesActivas.forEach((inv) => {
+    const dias = (ahora - inv.ultimoCorte) / 86400000;
+    if (dias <= 0) return;
+    const interes = Math.floor(inv.monto * (Math.pow(1 + inv.tasaAnual / 100, dias / 365) - 1) * 100) / 100;
+    if (interes < 0.01) return;
+    inv.monto += interes;
+    inv.ultimoCorte = ahora;
+    const mov = { id: ahora + Math.random(), tipo: "ingreso", categoria: "inversiones",
+      monto: interes, nota: "Interés compuesto 📈", fecha: new Date().toISOString() };
+    aplicarMovimiento(mov);
+    estado.movimientos.push(mov);
+    cambios = true;
+  });
+  if (cambios) guardarEstado();
+}
+
+function renderInversiones() {
+  const lista = $("listaInversiones");
+  lista.innerHTML = "";
+  estado.inversionesActivas.forEach((inv) => {
+    const li = document.createElement("li");
+    const texto = document.createElement("div");
+    const titulo = document.createElement("strong");
+    titulo.textContent = formato.format(inv.monto);
+    const detalle = document.createElement("small");
+    detalle.textContent = `${inv.tasaAnual}% anual · desde ${new Date(inv.fechaInicio).toLocaleDateString("es-MX")}`;
+    texto.append(titulo, detalle);
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "borrar";
+    boton.textContent = "Retirar";
+    boton.addEventListener("click", () => {
+      estado.inversionesActivas = estado.inversionesActivas.filter((i) => i.id !== inv.id);
+      guardarEstado();
+      renderInversiones();
+    });
+    li.append(texto, boton);
+    lista.appendChild(li);
+  });
+}
+
+$("formInversionActiva").addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  const monto = parseFloat($("invMonto").value);
+  const tasaAnual = parseFloat($("invTasa").value);
+  const fechaInicio = $("invFecha").value;
+  if (!Number.isFinite(monto) || monto <= 0 || !Number.isFinite(tasaAnual) || tasaAnual <= 0 || !fechaInicio) return;
+  const inicio = new Date(`${fechaInicio}T12:00:00`).getTime();
+  estado.inversionesActivas.push({ id: Date.now(), monto, tasaAnual, fechaInicio, ultimoCorte: inicio });
+  const mov = { id: Date.now() + 1, tipo: "ingreso", categoria: "inversiones",
+    monto, nota: "Inversión registrada 🌱", fecha: new Date().toISOString() };
+  aplicarMovimiento(mov);
+  estado.movimientos.push(mov);
+  guardarEstado();
+  aplicarInteresCompuesto();
+  evento.target.reset();
+  renderInversiones();
+  render(true);
+});
+
+aplicarInteresCompuesto();
+renderInversiones();
+render();
