@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="stylesheet" href="index.css" />
+        <meta name="description" content="Calcula tu CURP probable con las reglas públicas de asignación, directo en tu navegador." />
+        <meta name="theme-color" content="#03142f" />
+        <title>Calculadora de CURP | Invera Infinity</title>
+    </head>
+
+    <body>
+        <main class="tarjeta">
+            <a class="volver" href="../invera-infinity/proyectos/">← Volver a proyectos</a>
+            <p class="marca"><span class="marca-simbolo" aria-hidden="true">∞</span> INVERA <span>INFINITY</span></p>
+            <h1>Calculadora de CURP</h1>
+            <p class="subtitulo">Completa tus datos tal como aparecen en tu acta de nacimiento. Todo se calcula en tu navegador; nada se envía a un servidor.</p>
+
+        <form id="curpForm">
+            <!-- Nombres -->
+            <div class="form-group">
+                <label for="nombre">Nombre(s):</label>
+                <input
+                    type="text"
+                    id="nombre"
+                    required
+                    maxlength="30"
+                    placeholder="Ej. JUAN"
+                />
+            </div>
+
+            <!-- Apellidos -->
+            <div class="form-group">
+                <label for="primerApellido">Primer Apellido:</label>
+                <input
+                    type="text"
+                    id="primerApellido"
+                    required
+                    maxlength="30"
+                    placeholder="Ej. RODRÍGUEZ"
+                />
+            </div>
+
+            <div class="form-group">
+                <label for="segundoApellido">Segundo Apellido (si tienes):</label>
+                <input
+                    type="text"
+                    id="segundoApellido"
+                    maxlength="30"
+                    placeholder="Ej. GARCÍA"
+                />
+            </div>
+
+            <!-- Fecha de Nacimiento -->
+            <div class="form-group">
+                <label for="fechaNacimiento">Fecha de Nacimiento:</label>
+                <input type="date" id="fechaNacimiento" required />
+            </div>
+
+            <!-- Sexo -->
+            <div class="form-group">
+                <label for="sexo">Sexo:</label>
+                <select id="sexo">
+                    <option value="H">Hombre</option>
+                    <option value="M">Mujer</option>
+                    <option value="X">No binario</option>
+                </select>
+            </div>
+
+            <!-- Entidad Federativa (Lista Desplegable) -->
+            <div class="form-group">
+                <label for="paisNacimiento">País de Nacimiento:</label>
+                <select id="paisNacimiento" onchange="toggleEntidad()" required>
+                    <option value="MX">México</option>
+                    <option value="NE">Otro país</option>
+                </select>
+            </div>
+
+            <!-- Contenedor dinámico para Estados de México -->
+            <div class="form-group" id="contenedorEstados">
+                <label for="entidad">Entidad Federativa:</label>
+                <select id="entidad" required>
+                    <option value="">-- Selecciona Estado --</option>
+                    <!-- Aquí van las 32 opciones de México -->
+                    <option value="AS">Aguascalientes</option>
+                    <option value="BC">Baja California</option>
+                    <option value="BS">Baja California Sur</option>
+                    <option value="CC">Campeche</option>
+                    <option value="CL">Coahuila</option>
+                    <option value="CM">Colima</option>
+                    <option value="DF">Ciudad de México</option>
+                    <option value="CS">Chiapas</option>
+                    <option value="CH">Chihuahua</option>
+                    <option value="DG">Durango</option>
+                    <option value="GT">Guanajuato</option>
+                    <option value="GR">Guerrero</option>
+                    <option value="HG">Hidalgo</option>
+                    <option value="JC">Jalisco</option>
+                    <option value="MC">Estado de México</option>
+                    <option value="MN">Michoacán</option>
+                    <option value="MS">Morelos</option>
+                    <option value="NT">Nayarit</option>
+                    <option value="NL">Nuevo León</option>
+                    <option value="OC">Oaxaca</option>
+                    <option value="PL">Puebla</option>
+                    <option value="QT">Querétaro</option>
+                    <option value="QR">Quintana Roo</option>
+                    <option value="SP">San Luis Potosí</option>
+                    <option value="SL">Sinaloa</option>
+                    <option value="SR">Sonora</option>
+                    <option value="TC">Tabasco</option>
+                    <option value="TS">Tamaulipas</option>
+                    <option value="TL">Tlaxcala</option>
+                    <option value="VZ">Veracruz</option>
+                    <option value="YN">Yucatán</option>
+                    <option value="ZS">Zacatecas</option>
+                </select>
+            </div>
+
+            <!-- Campo para Número de Registro (Opcional) -->
+            <div class="form-group">
+                <label for="numRegistros">Diferenciador de homonimia (opcional):</label>
+                <select id="numRegistros">
+                    <option value="0">1º Registro (Por defecto)</option>
+                    <option value="1">2º Registro</option>
+                    <option value="2">3º Registro</option>
+                    <option value="3">4º Registro</option>
+                    <option value="4">5º Registro</option>
+                    <option value="5">6º Registro</option>
+                    <option value="6">7º Registro</option>
+                    <option value="7">8º Registro</option>
+                    <option value="8">9º Registro</option>
+                </select>
+                <small>Déjalo en 1º registro salvo que sepas que existe otra persona con tus mismos datos y fecha de nacimiento.</small>
+            </div>
+
+            <div class="boton">
+                <button type="submit">Calcular CURP</button>
+            </div>
+        </form>
+
+        <div id="resultado" role="status" aria-live="polite"></div>
+        <p class="aviso">Esta herramienta calcula tu CURP probable con las reglas públicas de asignación. La CURP oficial la emite y confirma RENAPO.</p>
+        </main>
+
+        <script src="index.js"></script>
+    </body>
+</html>
