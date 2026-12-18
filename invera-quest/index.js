@@ -47,6 +47,7 @@ const CLAVE = "inveraQuestV1";
 const estadoInicial = () => ({
   saldos: { efectivo: 0, debito: 0, inversiones: 0, credito: 0 },
   movimientos: [],
+  inversionesActivas: [],
 });
 
 function cargarEstado() {
@@ -180,7 +181,7 @@ function aplicarMovimiento(mov, revertir = false) {
 
 function borrarMovimiento(id) {
   const mov = estado.movimientos.find((m) => m.id === id);
-  if (mov && mov.inversionId) {
+  if (mov && mov.inversionId && (estado.inversionesActivas || []).some((i) => i.id === mov.inversionId)) {
     alert("Este movimiento pertenece a una inversión activa. Usa Retirar en la pestaña Inversiones para que todo cuadre.");
     return;
   }
@@ -226,6 +227,7 @@ $("formMovimiento").addEventListener("submit", (evento) => {
 $("reiniciar").addEventListener("click", () => {
   if (!confirm("¿Seguro que quieres reiniciar tu partida? Se borrarán saldos e historial de este navegador.")) return;
   estado = estadoInicial();
+  if (typeof renderInversiones === "function") renderInversiones();
   guardarEstado();
   render(true);
 });
@@ -261,6 +263,16 @@ $("formCalculadora").addEventListener("submit", (evento) => {
   const tasa = parseFloat($("calcTasa").value) || 0;
   const anios = parseFloat($("calcAnios").value) || 0;
   if (anios <= 0) return;
+  if (anios > 100 || tasa > 100) {
+    $("calcResultado").textContent = "🌌 Eso ya es territorio leyenda: prueba con hasta 100 años y 100% anual.";
+    $("calcProyeccion").textContent = "";
+    return;
+  }
+  if (tipo === "meta" && meta <= 0) {
+    $("calcResultado").textContent = "🎯 Escribe una meta mayor a cero para calcular tu aportación.";
+    $("calcProyeccion").textContent = "";
+    return;
+  }
   if (tipo === "meta") {
     const r = tasaMensual(tasa);
     const n = Math.round(anios * 12);
@@ -345,8 +357,8 @@ $("formInversionActiva").addEventListener("submit", (evento) => {
   const tasaAnual = parseFloat($("invTasa").value);
   const fechaInicio = $("invFecha").value;
   if (!Number.isFinite(monto) || monto <= 0 || !Number.isFinite(tasaAnual) || tasaAnual <= 0 || !fechaInicio) return;
-  const inicio = new Date(`${fechaInicio}T12:00:00`).getTime();
-  if (inicio > Date.now()) {
+  const hoy = new Date().toLocaleDateString("en-CA");
+  if (fechaInicio > hoy) {
     alert("La fecha de inicio no puede ser futura: esa inversión todavía no existe.");
     return;
   }
@@ -355,6 +367,7 @@ $("formInversionActiva").addEventListener("submit", (evento) => {
     alert(`No te alcanza en ${origen === "efectivo" ? "Efectivo" : "Débito"}: tienes ${formato.format(estado.saldos[origen])}.`);
     return;
   }
+  const inicio = Math.min(new Date(`${fechaInicio}T12:00:00`).getTime(), Date.now());
   const invId = Date.now();
   estado.inversionesActivas.push({ id: invId, monto, tasaAnual, fechaInicio, ultimoCorte: inicio, pendiente: 0 });
   if (origen !== "nuevo") {
