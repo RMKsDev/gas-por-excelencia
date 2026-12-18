@@ -1,0 +1,222 @@
+// Invera Quest — Deuda o Gloria · Nivel 100: Finanzas RPG
+// Motor de niveles: curva cúbica de Rimeck dentro de cada fase de riqueza.
+
+const FASES = [
+  { numero: 0, nombre: "Muerto de hambre", min: -Infinity, max: 0 },
+  { numero: 1, nombre: "Pobre", min: 1, max: 100000 },
+  { numero: 2, nombre: "Junior", min: 100001, max: 1000000 },
+  { numero: 3, nombre: "Rico", min: 1000001, max: 10000000 },
+  { numero: 4, nombre: "Magnate", min: 10000001, max: 100000000 },
+  { numero: 5, nombre: "Leyenda", min: 100000001, max: 1000000000 },
+];
+
+const MENSAJES = {
+  0: [
+    "Debes hasta el aire que respiras 💸. Pero toda leyenda empieza en el hoyo.",
+    "Tu alcancía está de huelga 🙄. A registrar gastos, héroe.",
+    "Necesitas pedir prestado para pagar los préstamos que pediste 😵. Sal de ahí, un peso a la vez.",
+    "Hasta el cajero automático llora cuando te ve 😭. Hoy empieza la remontada.",
+  ],
+  1: [
+    "Podrías comprarte un chicle… pero sin azúcar 😅. Sigue sumando.",
+    "¡Wow! Ya lograste comprar unos tacos de canasta 🌮. El siguiente nivel te espera.",
+    "Tu billetera es básicamente una hoja de papel 📄. A darle peso.",
+    "Cada centavo cuenta… y tú ya tienes algunos 😅.",
+  ],
+  2: [
+    "Tienes para el Netflix… ¡pero sin compartir cuenta! 🍿",
+    "Subiste de nivel: ahora no eres pobre, eres ‘aspiracionista’ ✨.",
+    "Puedes pagar la renta sin vender órganos 😅. Vas bien.",
+    "Tu ahorro empieza a tener dignidad 🏅.",
+  ],
+  3: [
+    "Eres oficialmente el primo rico de las reuniones familiares 💼.",
+    "Nivel rico desbloqueado: cuidado con los gastos hormiga 🐜💸.",
+    "Tu dinero trabaja por ti… aunque tú sigas trabajando 😏.",
+    "Hacienda ya te huele 👃💰. Sigue, pero con estrategia.",
+  ],
+  4: [
+    "Warren Buffet pregunta si le das asesorías 📈.",
+    "Tu dinero ya se mueve solo 🚀. No lo dejes dormirse.",
+    "Nivel magnate: tus lujos ya son tema de conversación 😎.",
+    "Puedes empezar a considerar tu retiro anticipado 🏖️.",
+  ],
+  5: [
+    "Los bancos se inclinan cuando entras 🏦.",
+    "Nivel leyenda: la banca mundial te teme 😱.",
+    "Ya puedes mandar a construir tu propia luna artificial 🌙.",
+    "Tu dinero tiene más poder que tu opinión 😏. Úsalo bien.",
+  ],
+};
+
+const CLAVE = "inveraQuestV1";
+const estadoInicial = () => ({
+  saldos: { efectivo: 0, debito: 0, inversiones: 0, credito: 0 },
+  movimientos: [],
+});
+
+function cargarEstado() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CLAVE));
+    if (guardado && guardado.saldos && Array.isArray(guardado.movimientos)) return guardado;
+  } catch (e) { /* estado corrupto: se reinicia */ }
+  return estadoInicial();
+}
+
+let estado = cargarEstado();
+
+function guardarEstado() {
+  localStorage.setItem(CLAVE, JSON.stringify(estado));
+}
+
+function patrimonioNeto(saldos) {
+  return saldos.efectivo + saldos.debito + saldos.inversiones - saldos.credito;
+}
+
+// Devuelve fase, nivel (1-100 dentro de la fase; negativo en Fase 0),
+// progreso 0-1 hacia el siguiente nivel y cuánto falta en dinero.
+function calcularProgreso(neto) {
+  if (neto <= 0) {
+    const deuda = Math.abs(neto);
+    const nivel = neto === 0 ? 0 : -Math.max(1, Math.ceil(100 * Math.cbrt(Math.min(deuda, 100000) / 100000)));
+    return {
+      fase: FASES[0], nivel,
+      progreso: Math.min(1, Math.cbrt(Math.min(deuda, 100000) / 100000)),
+      falta: deuda + 1, meta: "salir de la Fase 0",
+    };
+  }
+  const fase = FASES.find((f) => neto >= f.min && neto <= f.max) || FASES[FASES.length - 1];
+  const fraccion = Math.min(1, (neto - fase.min) / (fase.max - fase.min));
+  const nivel = Math.min(100, 1 + Math.floor(99 * Math.cbrt(fraccion)));
+  let falta = null, meta = null, progreso = 1;
+  if (nivel < 100) {
+    const umbralSiguiente = fase.min + (fase.max - fase.min) * Math.pow(nivel / 99, 3);
+    const umbralActual = fase.min + (fase.max - fase.min) * Math.pow((nivel - 1) / 99, 3);
+    falta = Math.max(0, Math.ceil(umbralSiguiente - neto));
+    meta = `el nivel ${nivel + 1}`;
+    progreso = Math.min(1, Math.max(0, (neto - umbralActual) / (umbralSiguiente - umbralActual)));
+  } else if (fase.numero < 5) {
+    falta = fase.max + 1 - neto;
+    meta = `ascender a la Fase ${fase.numero + 1} · ${FASES[fase.numero + 1].nombre}`;
+  }
+  return { fase, nivel, progreso, falta, meta };
+}
+
+const formato = new Intl.NumberFormat("es-MX", {
+  style: "currency", currency: "MXN", maximumFractionDigits: 2,
+});
+const $ = (id) => document.getElementById(id);
+let ultimoMensaje = "";
+
+function mensajePara(faseNumero) {
+  const lista = MENSAJES[faseNumero];
+  let mensaje = lista[Math.floor(Math.random() * lista.length)];
+  if (mensaje === ultimoMensaje && lista.length > 1) {
+    mensaje = lista[(lista.indexOf(mensaje) + 1) % lista.length];
+  }
+  ultimoMensaje = mensaje;
+  return mensaje;
+}
+
+function render(nuevoMensaje = false) {
+  const neto = patrimonioNeto(estado.saldos);
+  const { fase, nivel, progreso, falta, meta } = calcularProgreso(neto);
+  $("faseNombre").textContent = `Fase ${fase.numero} · ${fase.nombre}`;
+  $("nivelNumero").textContent = `Nivel ${nivel}`;
+  $("patrimonioNeto").textContent = formato.format(neto);
+  $("barraProgreso").style.width = `${Math.round(progreso * 100)}%`;
+  $("siguienteNivel").textContent = falta === null
+    ? "Nivel máximo de la leyenda. El reino es tuyo 👑"
+    : `Te faltan ${formato.format(falta)} para ${meta}`;
+  if (nuevoMensaje || !$("mensajeSarcastico").textContent) {
+    $("mensajeSarcastico").textContent = mensajePara(fase.numero);
+  }
+  $("saldoEfectivo").textContent = formato.format(estado.saldos.efectivo);
+  $("saldoDebito").textContent = formato.format(estado.saldos.debito);
+  $("saldoInversiones").textContent = formato.format(estado.saldos.inversiones);
+  $("saldoCredito").textContent = formato.format(estado.saldos.credito);
+
+  const lista = $("listaHistorial");
+  lista.innerHTML = "";
+  $("historialVacio").style.display = estado.movimientos.length ? "none" : "block";
+  [...estado.movimientos].reverse().forEach((mov) => {
+    const li = document.createElement("li");
+    const signo = mov.tipo === "ingreso" ? "+" : "−";
+    const clase = mov.tipo === "ingreso" ? "positivo" : "negativo";
+    const nombres = { efectivo: "Efectivo", debito: "Débito", inversiones: "Inversiones", credito: "Crédito" };
+    li.innerHTML = `<div><strong>${mov.nota || (mov.tipo === "ingreso" ? "Ingreso" : "Gasto")}</strong>
+      <small>${nombres[mov.categoria]} · ${new Date(mov.fecha).toLocaleDateString("es-MX")}</small></div>
+      <span class="monto ${clase}">${signo}${formato.format(mov.monto)}</span>`;
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "borrar";
+    boton.textContent = "Borrar";
+    boton.addEventListener("click", () => borrarMovimiento(mov.id));
+    li.appendChild(boton);
+    lista.appendChild(li);
+  });
+
+  $("mapaFases").innerHTML = FASES.map((f) => {
+    const rango = f.numero === 0
+      ? "$0 o menos · niveles negativos según tu deuda"
+      : `${formato.format(f.min)} a ${formato.format(f.max)} · 100 niveles`;
+    return `<div class="fase-mapa ${f.numero === fase.numero ? "actual" : ""}">
+      <strong>Fase ${f.numero} · ${f.nombre}${f.numero === fase.numero ? " ← estás aquí" : ""}</strong>
+      <span>${rango}</span></div>`;
+  }).join("");
+}
+
+function aplicarMovimiento(mov, revertir = false) {
+  const factor = revertir ? -1 : 1;
+  if (mov.categoria === "credito") {
+    // Gasto a crédito = más deuda; ingreso a crédito = pago de deuda.
+    estado.saldos.credito += factor * (mov.tipo === "gasto" ? mov.monto : -mov.monto);
+  } else {
+    estado.saldos[mov.categoria] += factor * (mov.tipo === "ingreso" ? mov.monto : -mov.monto);
+  }
+}
+
+function borrarMovimiento(id) {
+  const indice = estado.movimientos.findIndex((m) => m.id === id);
+  if (indice < 0) return;
+  aplicarMovimiento(estado.movimientos[indice], true);
+  estado.movimientos.splice(indice, 1);
+  guardarEstado();
+  render(true);
+}
+
+document.querySelectorAll(".tabs button").forEach((boton) => {
+  boton.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("activo", b === boton));
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("activo", t.id === `tab-${boton.dataset.tab}`));
+  });
+});
+
+$("formMovimiento").addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  const monto = parseFloat($("monto").value);
+  if (!Number.isFinite(monto) || monto <= 0) return;
+  const mov = {
+    id: Date.now(),
+    tipo: $("tipo").value,
+    categoria: $("categoria").value,
+    monto,
+    nota: $("nota").value.trim(),
+    fecha: new Date().toISOString(),
+  };
+  aplicarMovimiento(mov);
+  estado.movimientos.push(mov);
+  guardarEstado();
+  evento.target.reset();
+  document.querySelector('[data-tab="panel"]').click();
+  render(true);
+});
+
+$("reiniciar").addEventListener("click", () => {
+  if (!confirm("¿Seguro que quieres reiniciar tu partida? Se borrarán saldos e historial de este navegador.")) return;
+  estado = estadoInicial();
+  guardarEstado();
+  render(true);
+});
+
+render(true);

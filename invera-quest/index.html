@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Invera Quest — Deuda o Gloria</title>
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
+<main class="app">
+  <a class="volver" href="../invera-infinity/proyectos/">← Volver a proyectos</a>
+  <header class="marca">
+    <div class="emblema">∞</div>
+    <div>
+      <p class="empresa">INVERA INFINITY</p>
+      <h1>Invera Quest</h1>
+      <p class="subtitulo">Deuda o Gloria</p>
+      <p class="lema">Nivel 100: Finanzas RPG</p>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Secciones">
+    <button type="button" data-tab="panel" class="activo">Panel</button>
+    <button type="button" data-tab="registrar">Registrar</button>
+    <button type="button" data-tab="historial">Historial</button>
+    <button type="button" data-tab="fases">Fases</button>
+  </nav>
+
+  <section id="tab-panel" class="tab activo">
+    <article class="tarjeta heroe">
+      <p class="fase" id="faseNombre">Fase 0 · Muerto de hambre</p>
+      <p class="nivel" id="nivelNumero">Nivel 0</p>
+      <p class="patrimonio" id="patrimonioNeto">$0</p>
+      <p class="etiqueta">Patrimonio neto</p>
+      <div class="barra" aria-label="Progreso al siguiente nivel"><span id="barraProgreso"></span></div>
+      <p class="siguiente" id="siguienteNivel"></p>
+      <p class="mensaje" id="mensajeSarcastico"></p>
+    </article>
+    <article class="tarjeta saldos">
+      <h2>Tus cofres</h2>
+      <dl>
+        <div><dt>🟢 Efectivo</dt><dd id="saldoEfectivo">$0</dd></div>
+        <div><dt>🔵 Débito</dt><dd id="saldoDebito">$0</dd></div>
+        <div><dt>📈 Inversiones</dt><dd id="saldoInversiones">$0</dd></div>
+        <div><dt>🔴 Crédito (deuda)</dt><dd id="saldoCredito">$0</dd></div>
+      </dl>
+    </article>
+  </section>
+
+  <section id="tab-registrar" class="tab">
+    <form class="tarjeta" id="formMovimiento">
+      <h2>Registrar movimiento</h2>
+      <label>Tipo
+        <select id="tipo" required>
+          <option value="ingreso">Ingreso / pago de deuda</option>
+          <option value="gasto">Gasto / nueva deuda</option>
+        </select>
+      </label>
+      <label>Categoría
+        <select id="categoria" required>
+          <option value="efectivo">Efectivo</option>
+          <option value="debito">Débito</option>
+          <option value="inversiones">Inversiones</option>
+          <option value="credito">Crédito</option>
+        </select>
+      </label>
+      <label>Monto
+        <input id="monto" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej. 1500" required>
+      </label>
+      <label>Nota (opcional)
+        <input id="nota" type="text" maxlength="60" placeholder="Ej. Aguinaldo, tacos, renta…">
+      </label>
+      <button class="principal" type="submit">Registrar y ver mi destino</button>
+      <p class="ayuda">En crédito, un gasto aumenta tu deuda y un ingreso la paga. Todo se guarda solo en este navegador.</p>
+    </form>
+  </section>
+
+  <section id="tab-historial" class="tab">
+    <article class="tarjeta">
+      <h2>Historial de la aventura</h2>
+      <ul class="historial" id="listaHistorial"></ul>
+      <p class="vacio" id="historialVacio">Aún no hay movimientos. Tu leyenda empieza con el primer peso.</p>
+      <button type="button" class="peligro" id="reiniciar">Reiniciar partida</button>
+    </article>
+  </section>
+
+  <section id="tab-fases" class="tab">
+    <article class="tarjeta">
+      <h2>Mapa de fases</h2>
+      <div id="mapaFases"></div>
+    </article>
+  </section>
+
+  <footer>Versión de pruebas · Tus datos no salen de tu navegador</footer>
+</main>
+<script src="index.js"></script>
+</body>
+</html>

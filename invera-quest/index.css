@@ -1,0 +1,74 @@
+:root{
+  --navy:#04142e; --navy2:#06204a; --white:#fff; --gold:#d4af37;
+  --muted:rgba(255,255,255,.72); --line:rgba(255,255,255,.18);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100vh; color:var(--white);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(212,175,55,.16), transparent 60%),
+    radial-gradient(800px 600px at -10% 110%, rgba(38,92,180,.35), transparent 60%),
+    linear-gradient(160deg,var(--navy2),var(--navy) 65%);
+}
+.app{width:min(680px,100%);margin:0 auto;padding:20px 16px 36px}
+.volver{color:var(--muted);text-decoration:none;font-size:.9rem}
+.volver:hover{color:var(--white)}
+.marca{display:flex;gap:16px;align-items:center;margin:18px 0 20px}
+.emblema{
+  width:64px;height:64px;flex:0 0 64px;border-radius:50%;display:grid;place-items:center;
+  font-size:2rem;color:var(--gold);border:1px solid rgba(212,175,55,.65);
+  background:rgba(255,255,255,.05);box-shadow:0 12px 30px rgba(0,0,0,.35);
+}
+.empresa{margin:0;letter-spacing:.28em;font-size:.72rem;color:var(--muted)}
+h1{margin:2px 0 0;font-size:2rem;line-height:1.05}
+.subtitulo{margin:4px 0 0;font-size:1.1rem;color:var(--gold);font-weight:700}
+.lema{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.tabs button{
+  padding:10px 4px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(255,255,255,.05);color:var(--muted);font-weight:700;cursor:pointer;
+}
+.tabs button.activo{background:var(--white);color:var(--navy2);border-color:var(--white)}
+.tab{display:none}.tab.activo{display:block}
+.tarjeta{
+  border:1px solid rgba(212,175,55,.35);border-radius:22px;padding:22px;
+  background:rgba(255,255,255,.06);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:14px 18px 40px rgba(0,0,0,.35);margin-bottom:14px;
+}
+.heroe{text-align:center}
+.fase{margin:0;color:var(--gold);font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:.85rem}
+.nivel{margin:8px 0 0;font-size:3rem;font-weight:900;line-height:1}
+.patrimonio{margin:14px 0 0;font-size:1.8rem;font-weight:800}
+.etiqueta{margin:2px 0 0;color:var(--muted);font-size:.85rem}
+.barra{height:14px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:20px 0 8px;border:1px solid var(--line)}
+.barra span{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#8fb6ff,var(--gold));transition:width .5s ease}
+.siguiente{margin:0;color:var(--muted);font-size:.92rem}
+.mensaje{margin:18px 0 0;font-size:1.05rem;line-height:1.45}
+h2{margin:0 0 16px;font-size:1.15rem}
+.saldos dl{margin:0;display:grid;gap:10px}
+.saldos dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.saldos dt{color:var(--muted)} .saldos dd{margin:0;font-weight:800}
+form label{display:block;margin-bottom:14px;color:var(--muted);font-size:.92rem}
+input,select{
+  width:100%;margin-top:6px;padding:13px 14px;border-radius:14px;border:1px solid var(--line);
+  background:rgba(4,20,46,.55);color:var(--white);font-size:1rem;
+}
+button.principal{
+  width:100%;padding:14px;border:0;border-radius:999px;background:var(--white);color:var(--navy2);
+  font-weight:900;font-size:1rem;cursor:pointer;
+}
+.ayuda,.vacio{color:var(--muted);font-size:.88rem;line-height:1.45}
+.historial{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.historial li{display:flex;justify-content:space-between;gap:12px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:rgba(255,255,255,.04)}
+.historial small{display:block;color:var(--muted);margin-top:2px}
+.historial .monto{font-weight:900;white-space:nowrap}
+.historial .positivo{color:#7ee2a8}.historial .negativo{color:#ff9c9c}
+.borrar{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:6px 10px;cursor:pointer}
+.peligro{margin-top:18px;border:1px solid rgba(255,156,156,.5);background:transparent;color:#ffb3b3;border-radius:999px;padding:10px 16px;cursor:pointer;font-weight:700}
+.fase-mapa{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;background:rgba(255,255,255,.04)}
+.fase-mapa.actual{border-color:rgba(212,175,55,.8);background:rgba(212,175,55,.1)}
+.fase-mapa strong{display:block}
+.fase-mapa span{color:var(--muted);font-size:.9rem}
+footer{text-align:center;color:var(--muted);font-size:.82rem;margin-top:8px}
+@media (max-width:520px){h1{font-size:1.7rem}.nivel{font-size:2.5rem}.tabs button{font-size:.82rem}}
