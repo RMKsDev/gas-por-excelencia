@@ -324,7 +324,7 @@ function renderInversiones() {
     const titulo = document.createElement("strong");
     titulo.textContent = formato.format(inv.monto);
     const detalle = document.createElement("small");
-    detalle.textContent = `${inv.tasaAnual}% anual · desde ${new Date(inv.fechaInicio).toLocaleDateString("es-MX")}`;
+    detalle.textContent = `${inv.tasaAnual}% anual · desde ${new Date(`${inv.fechaInicio}T12:00:00`).toLocaleDateString("es-MX")}`;
     texto.append(titulo, detalle);
     const boton = document.createElement("button");
     boton.type = "button";
@@ -391,6 +391,8 @@ renderInversiones();
 render();
 
 // ─── PDF de perfil, generado en el navegador (sin servidor) ───
+const LOGO_PDF_B64 = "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";
+
 function textoPdf(texto) {
   return String(texto)
     .replace(/[^\x20-\x7E\xA1-\xFF]/g, "")
@@ -402,69 +404,76 @@ function generarPdfPerfil() {
   const neto = patrimonioNeto(estado.saldos);
   const { fase, nivel, falta, meta } = calcularProgreso(neto);
   const fecha = new Date().toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
+  const NAVY = "0.016 0.125 0.29", DORADO = "0.62 0.48 0.10", GRIS = "0.35 0.42 0.55", ROJO = "0.85 0.15 0.15";
   const lineas = [
-    { t: "INVERA INFINITY", s: 11, c: "0.83 0.69 0.22" },
-    { t: "Invera Quest - Deuda o Gloria", s: 22, c: "1 1 1" },
-    { t: `Resumen de perfil - ${fecha}`, s: 11, c: "0.75 0.82 0.95" },
+    { t: "INVERA INFINITY", s: 11, c: DORADO },
+    { t: "Invera Quest - Deuda o Gloria", s: 22, c: NAVY },
+    { t: `Resumen de perfil - ${fecha}`, s: 11, c: GRIS },
     { t: "", s: 11 },
-    { t: `Fase ${fase.numero} - ${fase.nombre}`, s: 14, c: "0.83 0.69 0.22" },
-    { t: `Nivel ${nivel}`, s: 28, c: nivel < 0 ? "1 0.35 0.35" : "1 1 1" },
-    { t: `Patrimonio neto: ${formato.format(neto)}`, s: 14, c: neto < 0 ? "1 0.35 0.35" : "1 1 1" },
-    { t: falta === null ? "Nivel maximo de Magnate. El reino es tuyo." : `Te faltan ${formato.format(falta)} para ${meta}`, s: 11, c: "0.75 0.82 0.95" },
+    { t: `Fase ${fase.numero} - ${fase.nombre}`, s: 14, c: DORADO },
+    { t: `Nivel ${nivel}`, s: 28, c: nivel < 0 ? ROJO : NAVY },
+    { t: `Patrimonio neto: ${formato.format(neto)}`, s: 14, c: neto < 0 ? ROJO : NAVY },
+    { t: falta === null ? "Nivel maximo de Magnate. El reino es tuyo." : `Te faltan ${formato.format(falta)} para ${meta}`, s: 11, c: GRIS },
     { t: "", s: 11 },
-    { t: "Tus cofres", s: 14, c: "0.83 0.69 0.22" },
+    { t: "Tus cofres", s: 14, c: DORADO },
     { t: `Efectivo: ${formato.format(estado.saldos.efectivo)}`, s: 12 },
     { t: `Debito: ${formato.format(estado.saldos.debito)}`, s: 12 },
     { t: `Inversiones: ${formato.format(estado.saldos.inversiones)}`, s: 12 },
     { t: `Credito (deuda): ${formato.format(estado.saldos.credito)}`, s: 12 },
     { t: "", s: 11 },
-    { t: "Inversiones activas", s: 14, c: "0.83 0.69 0.22" },
+    { t: "Inversiones activas", s: 14, c: DORADO },
   ];
   if (estado.inversionesActivas.length) {
     estado.inversionesActivas.forEach((inv) => {
-      lineas.push({ t: `${formato.format(inv.monto)} al ${inv.tasaAnual}% anual, desde ${new Date(inv.fechaInicio).toLocaleDateString("es-MX")}`, s: 12 });
+      lineas.push({ t: `${formato.format(inv.monto)} al ${inv.tasaAnual}% anual, desde ${new Date(`${inv.fechaInicio}T12:00:00`).toLocaleDateString("es-MX")}`, s: 12 });
     });
   } else {
     lineas.push({ t: "Aun no tienes inversiones activas. Tu dinero todavia duerme.", s: 12 });
   }
-  lineas.push({ t: "", s: 11 }, { t: "Historial reciente", s: 14, c: "0.83 0.69 0.22" });
+  lineas.push({ t: "", s: 11 }, { t: "Historial reciente", s: 14, c: DORADO });
   const recientes = [...estado.movimientos].reverse().slice(0, 15);
   if (recientes.length) {
     const nombres = { efectivo: "Efectivo", debito: "Debito", inversiones: "Inversiones", credito: "Credito" };
     recientes.forEach((mov) => {
       const signo = mov.tipo === "ingreso" ? "+" : "-";
-      lineas.push({ t: `${new Date(mov.fecha).toLocaleDateString("es-MX")} - ${mov.nota || "Movimiento"} (${nombres[mov.categoria]}): ${signo}${formato.format(mov.monto)}`, s: 11 });
+      let nota = mov.nota || "Movimiento";
+      if (nota.length > 38) nota = `${nota.slice(0, 37)}...`;
+      lineas.push({ t: `${new Date(mov.fecha).toLocaleDateString("es-MX")} - ${nota} (${nombres[mov.categoria]}): ${signo}${formato.format(mov.monto)}`, s: 11 });
     });
   } else {
     lineas.push({ t: "Aun no hay movimientos. Tu leyenda empieza con el primer peso.", s: 12 });
   }
-  lineas.push({ t: "", s: 11 }, { t: "Mapa de fases", s: 14, c: "0.83 0.69 0.22" });
+  lineas.push({ t: "", s: 11 }, { t: "Mapa de fases", s: 14, c: DORADO });
   FASES.forEach((f) => {
     const rango = f.numero === 0 ? "$0 o menos, niveles hasta -300" : `mas de ${formato.format(f.min)} hasta ${formato.format(f.max)}`;
     lineas.push({ t: `${f.numero === fase.numero ? ">> " : "   "}Fase ${f.numero} - ${f.nombre}: ${rango}`, s: 11,
-      c: f.numero === fase.numero ? "0.83 0.69 0.22" : "1 1 1" });
+      c: f.numero === fase.numero ? DORADO : NAVY });
   });
-  lineas.push({ t: "", s: 11 }, { t: "Generado en tu navegador. Tus datos no salieron de tu dispositivo.", s: 9, c: "0.75 0.82 0.95" });
+  lineas.push({ t: "", s: 11 }, { t: "Generado en tu navegador. Tus datos no salieron de tu dispositivo.", s: 9, c: GRIS });
 
-  // Paginar y construir el PDF a mano (Helvetica, fondo azul marino).
-  const porPagina = 42;
-  const paginas = [];
-  for (let i = 0; i < lineas.length; i += porPagina) paginas.push(lineas.slice(i, i + porPagina));
+  // Paginar por altura real y construir el PDF a mano (fondo blanco, logo).
+  const paginas = [[]];
+  let y = 740;
+  lineas.forEach((linea) => {
+    const alto = linea.s + 9;
+    if (y - alto < 56) { paginas.push([]); y = 740; }
+    paginas[paginas.length - 1].push({ ...linea, y });
+    y -= alto;
+  });
   const objetos = [];
   const agregar = (contenido) => { objetos.push(contenido); return objetos.length; };
   const idFuente = agregar("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const logoBinario = atob(LOGO_PDF_B64);
+  const idLogo = agregar(`<< /Type /XObject /Subtype /Image /Width 256 /Height 256 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logoBinario.length} >>\nstream\n${logoBinario}\nendstream`);
   const idsPaginas = [];
-  paginas.forEach((pagina) => {
-    let flujo = "0.016 0.078 0.18 rg 0 0 612 792 re f\n";
-    let y = 740;
+  paginas.forEach((pagina, indice) => {
+    let flujo = "1 1 1 rg 0 0 612 792 re f\n";
+    if (indice === 0) flujo += `q 96 0 0 96 460 650 cm /Logo Do Q\n`;
     pagina.forEach((linea) => {
-      if (linea.t) {
-        flujo += `BT /F1 ${linea.s} Tf ${linea.c || "1 1 1"} rg 56 ${y} Td (${textoPdf(linea.t)}) Tj ET\n`;
-      }
-      y -= linea.s + 9;
+      if (linea.t) flujo += `BT /F1 ${linea.s} Tf ${linea.c || NAVY} rg 56 ${linea.y} Td (${textoPdf(linea.t)}) Tj ET\n`;
     });
     const idFlujo = agregar(`<< /Length ${flujo.length} >>\nstream\n${flujo}endstream`);
-    idsPaginas.push(agregar(`<< /Type /Page /Parent PAGINAS /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${idFuente} 0 R >> >> /Contents ${idFlujo} 0 R >>`));
+    idsPaginas.push(agregar(`<< /Type /Page /Parent PAGINAS /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${idFuente} 0 R >> /XObject << /Logo ${idLogo} 0 R >> >> /Contents ${idFlujo} 0 R >>`));
   });
   const idPaginas = agregar(`<< /Type /Pages /Kids [${idsPaginas.map((id) => `${id} 0 R`).join(" ")}] /Count ${idsPaginas.length} >>`);
   const idCatalogo = agregar(`<< /Type /Catalog /Pages ${idPaginas} 0 R >>`);
@@ -476,13 +485,11 @@ function generarPdfPerfil() {
   });
   const inicioXref = pdf.length;
   pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= objetos.length; i++) {
-    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
-  }
+  for (let i = 1; i <= objetos.length; i++) pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
   pdf += `trailer\n<< /Size ${objetos.length + 1} /Root ${idCatalogo} 0 R >>\nstartxref\n${inicioXref}\n%%EOF`;
-  const enlace = document.createElement("a");
   const bytes = new Uint8Array(pdf.length);
   for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xff;
+  const enlace = document.createElement("a");
   enlace.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   enlace.download = "invera-quest-perfil.pdf";
   enlace.click();
