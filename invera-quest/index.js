@@ -389,3 +389,104 @@ $("formInversionActiva").addEventListener("submit", (evento) => {
 aplicarInteresCompuesto();
 renderInversiones();
 render();
+
+// ─── PDF de perfil, generado en el navegador (sin servidor) ───
+function textoPdf(texto) {
+  return String(texto)
+    .replace(/[^\x20-\x7E\xA1-\xFF]/g, "")
+    .replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+}
+
+function generarPdfPerfil() {
+  aplicarInteresCompuesto();
+  const neto = patrimonioNeto(estado.saldos);
+  const { fase, nivel, falta, meta } = calcularProgreso(neto);
+  const fecha = new Date().toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
+  const lineas = [
+    { t: "INVERA INFINITY", s: 11, c: "0.83 0.69 0.22" },
+    { t: "Invera Quest - Deuda o Gloria", s: 22, c: "1 1 1" },
+    { t: `Resumen de perfil - ${fecha}`, s: 11, c: "0.75 0.82 0.95" },
+    { t: "", s: 11 },
+    { t: `Fase ${fase.numero} - ${fase.nombre}`, s: 14, c: "0.83 0.69 0.22" },
+    { t: `Nivel ${nivel}`, s: 28, c: nivel < 0 ? "1 0.35 0.35" : "1 1 1" },
+    { t: `Patrimonio neto: ${formato.format(neto)}`, s: 14, c: neto < 0 ? "1 0.35 0.35" : "1 1 1" },
+    { t: falta === null ? "Nivel maximo de Magnate. El reino es tuyo." : `Te faltan ${formato.format(falta)} para ${meta}`, s: 11, c: "0.75 0.82 0.95" },
+    { t: "", s: 11 },
+    { t: "Tus cofres", s: 14, c: "0.83 0.69 0.22" },
+    { t: `Efectivo: ${formato.format(estado.saldos.efectivo)}`, s: 12 },
+    { t: `Debito: ${formato.format(estado.saldos.debito)}`, s: 12 },
+    { t: `Inversiones: ${formato.format(estado.saldos.inversiones)}`, s: 12 },
+    { t: `Credito (deuda): ${formato.format(estado.saldos.credito)}`, s: 12 },
+    { t: "", s: 11 },
+    { t: "Inversiones activas", s: 14, c: "0.83 0.69 0.22" },
+  ];
+  if (estado.inversionesActivas.length) {
+    estado.inversionesActivas.forEach((inv) => {
+      lineas.push({ t: `${formato.format(inv.monto)} al ${inv.tasaAnual}% anual, desde ${new Date(inv.fechaInicio).toLocaleDateString("es-MX")}`, s: 12 });
+    });
+  } else {
+    lineas.push({ t: "Aun no tienes inversiones activas. Tu dinero todavia duerme.", s: 12 });
+  }
+  lineas.push({ t: "", s: 11 }, { t: "Historial reciente", s: 14, c: "0.83 0.69 0.22" });
+  const recientes = [...estado.movimientos].reverse().slice(0, 15);
+  if (recientes.length) {
+    const nombres = { efectivo: "Efectivo", debito: "Debito", inversiones: "Inversiones", credito: "Credito" };
+    recientes.forEach((mov) => {
+      const signo = mov.tipo === "ingreso" ? "+" : "-";
+      lineas.push({ t: `${new Date(mov.fecha).toLocaleDateString("es-MX")} - ${mov.nota || "Movimiento"} (${nombres[mov.categoria]}): ${signo}${formato.format(mov.monto)}`, s: 11 });
+    });
+  } else {
+    lineas.push({ t: "Aun no hay movimientos. Tu leyenda empieza con el primer peso.", s: 12 });
+  }
+  lineas.push({ t: "", s: 11 }, { t: "Mapa de fases", s: 14, c: "0.83 0.69 0.22" });
+  FASES.forEach((f) => {
+    const rango = f.numero === 0 ? "$0 o menos, niveles hasta -300" : `mas de ${formato.format(f.min)} hasta ${formato.format(f.max)}`;
+    lineas.push({ t: `${f.numero === fase.numero ? ">> " : "   "}Fase ${f.numero} - ${f.nombre}: ${rango}`, s: 11,
+      c: f.numero === fase.numero ? "0.83 0.69 0.22" : "1 1 1" });
+  });
+  lineas.push({ t: "", s: 11 }, { t: "Generado en tu navegador. Tus datos no salieron de tu dispositivo.", s: 9, c: "0.75 0.82 0.95" });
+
+  // Paginar y construir el PDF a mano (Helvetica, fondo azul marino).
+  const porPagina = 42;
+  const paginas = [];
+  for (let i = 0; i < lineas.length; i += porPagina) paginas.push(lineas.slice(i, i + porPagina));
+  const objetos = [];
+  const agregar = (contenido) => { objetos.push(contenido); return objetos.length; };
+  const idFuente = agregar("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const idsPaginas = [];
+  paginas.forEach((pagina) => {
+    let flujo = "0.016 0.078 0.18 rg 0 0 612 792 re f\n";
+    let y = 740;
+    pagina.forEach((linea) => {
+      if (linea.t) {
+        flujo += `BT /F1 ${linea.s} Tf ${linea.c || "1 1 1"} rg 56 ${y} Td (${textoPdf(linea.t)}) Tj ET\n`;
+      }
+      y -= linea.s + 9;
+    });
+    const idFlujo = agregar(`<< /Length ${flujo.length} >>\nstream\n${flujo}endstream`);
+    idsPaginas.push(agregar(`<< /Type /Page /Parent PAGINAS /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${idFuente} 0 R >> >> /Contents ${idFlujo} 0 R >>`));
+  });
+  const idPaginas = agregar(`<< /Type /Pages /Kids [${idsPaginas.map((id) => `${id} 0 R`).join(" ")}] /Count ${idsPaginas.length} >>`);
+  const idCatalogo = agregar(`<< /Type /Catalog /Pages ${idPaginas} 0 R >>`);
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  objetos.forEach((contenido, indice) => {
+    offsets.push(pdf.length);
+    pdf += `${indice + 1} 0 obj\n${contenido.replace("PAGINAS", `${idPaginas} 0 R`)}\nendobj\n`;
+  });
+  const inicioXref = pdf.length;
+  pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objetos.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objetos.length + 1} /Root ${idCatalogo} 0 R >>\nstartxref\n${inicioXref}\n%%EOF`;
+  const enlace = document.createElement("a");
+  const bytes = new Uint8Array(pdf.length);
+  for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xff;
+  enlace.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  enlace.download = "invera-quest-perfil.pdf";
+  enlace.click();
+  URL.revokeObjectURL(enlace.href);
+}
+
+$("descargarPdf").addEventListener("click", generarPdfPerfil);
