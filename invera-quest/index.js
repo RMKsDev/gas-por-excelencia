@@ -301,7 +301,7 @@ function aplicarInteresCompuesto() {
     if (dias <= 0) return;
     const ganado = inv.monto * (Math.pow(1 + inv.tasaAnual / 100, dias / 365) - 1) + (inv.pendiente || 0);
     const interes = Math.floor(ganado * 100) / 100;
-    if (interes < 0.01) return;
+    if (!Number.isFinite(interes) || interes < 0.01) return;
     inv.pendiente = ganado - interes;
     inv.monto += interes;
     inv.ultimoCorte = ahora;
@@ -522,16 +522,26 @@ function validarRespaldo(datos) {
   if (!datos || datos.formato !== "invera-quest-partida" || datos.version !== 1 || !datos.estado) return null;
   const e = datos.estado;
   const saldosOk = e.saldos && ["efectivo", "debito", "inversiones", "credito"]
-    .every((k) => Number.isFinite(e.saldos[k]));
+    .every((k) => Number.isFinite(e.saldos[k]) && e.saldos[k] >= 0);
   if (!saldosOk || !Array.isArray(e.movimientos)) return null;
-  const movOk = e.movimientos.every((m) => m && ["ingreso", "gasto"].includes(m.tipo)
+  const movOk = e.movimientos.every((m) => m && Number.isFinite(m.id)
+    && ["ingreso", "gasto"].includes(m.tipo)
     && ["efectivo", "debito", "inversiones", "credito"].includes(m.categoria)
-    && Number.isFinite(m.monto) && m.monto > 0 && !Number.isNaN(Date.parse(m.fecha)));
+    && Number.isFinite(m.monto) && m.monto > 0 && !Number.isNaN(Date.parse(m.fecha))
+    && (m.nota === undefined || typeof m.nota === "string"));
   if (!movOk) return null;
   const inversiones = Array.isArray(e.inversionesActivas) ? e.inversionesActivas : [];
-  const invOk = inversiones.every((i) => i && Number.isFinite(i.monto) && i.monto > 0
-    && Number.isFinite(i.tasaAnual) && i.tasaAnual > 0
-    && typeof i.fechaInicio === "string" && Number.isFinite(i.ultimoCorte));
+  const hoy = new Date().toLocaleDateString("en-CA");
+  const invOk = inversiones.every((i) => {
+    if (!i || !Number.isFinite(i.id) || !Number.isFinite(i.monto) || i.monto <= 0
+      || !Number.isFinite(i.tasaAnual) || i.tasaAnual <= 0 || i.tasaAnual > 100
+      || typeof i.fechaInicio !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(i.fechaInicio)
+      || i.fechaInicio > hoy || Number.isNaN(Date.parse(`${i.fechaInicio}T12:00:00`))
+      || !Number.isFinite(i.ultimoCorte)
+      || (i.pendiente !== undefined && (!Number.isFinite(i.pendiente) || i.pendiente < 0))) return false;
+    const inicio = new Date(`${i.fechaInicio}T12:00:00`).getTime();
+    return i.ultimoCorte >= inicio - 86400000 && i.ultimoCorte <= Date.now() + 86400000;
+  });
   if (!invOk) return null;
   return { saldos: e.saldos, movimientos: e.movimientos, inversionesActivas: inversiones };
 }
