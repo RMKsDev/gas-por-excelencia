@@ -413,13 +413,13 @@ function generarPdfPerfil() {
     { t: `Fase ${fase.numero} - ${fase.nombre}`, s: 14, c: DORADO },
     { t: `Nivel ${nivel}`, s: 28, c: nivel < 0 ? ROJO : NAVY },
     { t: `Patrimonio neto: ${formato.format(neto)}`, s: 14, c: neto < 0 ? ROJO : NAVY },
-    { t: falta === null ? "Nivel maximo de Magnate. El reino es tuyo." : `Te faltan ${formato.format(falta)} para ${meta}`, s: 11, c: GRIS },
+    { t: falta === null ? "Nivel máximo de Magnate. El reino es tuyo." : `Te faltan ${formato.format(falta)} para ${meta}`, s: 11, c: GRIS },
     { t: "", s: 11 },
     { t: "Tus cofres", s: 14, c: DORADO },
     { t: `Efectivo: ${formato.format(estado.saldos.efectivo)}`, s: 12 },
-    { t: `Debito: ${formato.format(estado.saldos.debito)}`, s: 12 },
+    { t: `Débito: ${formato.format(estado.saldos.debito)}`, s: 12 },
     { t: `Inversiones: ${formato.format(estado.saldos.inversiones)}`, s: 12 },
-    { t: `Credito (deuda): ${formato.format(estado.saldos.credito)}`, s: 12 },
+    { t: `Crédito (deuda): ${formato.format(estado.saldos.credito)}`, s: 12 },
     { t: "", s: 11 },
     { t: "Inversiones activas", s: 14, c: DORADO },
   ];
@@ -428,24 +428,26 @@ function generarPdfPerfil() {
       lineas.push({ t: `${formato.format(inv.monto)} al ${inv.tasaAnual}% anual, desde ${new Date(`${inv.fechaInicio}T12:00:00`).toLocaleDateString("es-MX")}`, s: 12 });
     });
   } else {
-    lineas.push({ t: "Aun no tienes inversiones activas. Tu dinero todavia duerme.", s: 12 });
+    lineas.push({ t: "Aún no tienes inversiones activas. Tu dinero todavía duerme.", s: 12 });
   }
   lineas.push({ t: "", s: 11 }, { t: "Historial reciente", s: 14, c: DORADO });
   const recientes = [...estado.movimientos].reverse().slice(0, 15);
   if (recientes.length) {
-    const nombres = { efectivo: "Efectivo", debito: "Debito", inversiones: "Inversiones", credito: "Credito" };
+    const nombres = { efectivo: "Efectivo", debito: "Débito", inversiones: "Inversiones", credito: "Crédito" };
     recientes.forEach((mov) => {
       const signo = mov.tipo === "ingreso" ? "+" : "-";
       let nota = mov.nota || "Movimiento";
-      if (nota.length > 38) nota = `${nota.slice(0, 37)}...`;
+      const ancho = (txt) => [...txt].reduce((suma, ch) => suma + ("ilj.,:;'| ".includes(ch) ? 0.35 : "MW@%".includes(ch) ? 1.25 : ch === ch.toUpperCase() && ch !== ch.toLowerCase() ? 0.85 : 0.62), 0);
+      while (nota.length > 4 && ancho(nota) > 26) nota = nota.slice(0, -1);
+      if (nota !== (mov.nota || "Movimiento")) nota = `${nota.trimEnd()}...`;
       lineas.push({ t: `${new Date(mov.fecha).toLocaleDateString("es-MX")} - ${nota} (${nombres[mov.categoria]}): ${signo}${formato.format(mov.monto)}`, s: 11 });
     });
   } else {
-    lineas.push({ t: "Aun no hay movimientos. Tu leyenda empieza con el primer peso.", s: 12 });
+    lineas.push({ t: "Aún no hay movimientos. Tu leyenda empieza con el primer peso.", s: 12 });
   }
   lineas.push({ t: "", s: 11 }, { t: "Mapa de fases", s: 14, c: DORADO });
   FASES.forEach((f) => {
-    const rango = f.numero === 0 ? "$0 o menos, niveles hasta -300" : `mas de ${formato.format(f.min)} hasta ${formato.format(f.max)}`;
+    const rango = f.numero === 0 ? "$0 o menos, niveles hasta -300" : `más de ${formato.format(f.min)} hasta ${formato.format(f.max)}`;
     lineas.push({ t: `${f.numero === fase.numero ? ">> " : "   "}Fase ${f.numero} - ${f.nombre}: ${rango}`, s: 11,
       c: f.numero === fase.numero ? DORADO : NAVY });
   });
@@ -497,3 +499,64 @@ function generarPdfPerfil() {
 }
 
 $("descargarPdf").addEventListener("click", generarPdfPerfil);
+
+// ─── Respaldo de partida: exportar e importar sin servidor ───
+function descargarJson(nombre, datos) {
+  const enlace = document.createElement("a");
+  enlace.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
+  enlace.download = nombre;
+  enlace.click();
+  URL.revokeObjectURL(enlace.href);
+}
+function respaldoActual() {
+  aplicarInteresCompuesto();
+  return { formato: "invera-quest-partida", version: 1,
+    exportadoEl: new Date().toISOString(), estado };
+}
+$("exportarPartida").addEventListener("click", () => {
+  const hoy = new Date().toLocaleDateString("en-CA");
+  descargarJson(`invera-quest-partida-${hoy}.json`, respaldoActual());
+});
+
+function validarRespaldo(datos) {
+  if (!datos || datos.formato !== "invera-quest-partida" || datos.version !== 1 || !datos.estado) return null;
+  const e = datos.estado;
+  const saldosOk = e.saldos && ["efectivo", "debito", "inversiones", "credito"]
+    .every((k) => Number.isFinite(e.saldos[k]));
+  if (!saldosOk || !Array.isArray(e.movimientos)) return null;
+  const movOk = e.movimientos.every((m) => m && ["ingreso", "gasto"].includes(m.tipo)
+    && ["efectivo", "debito", "inversiones", "credito"].includes(m.categoria)
+    && Number.isFinite(m.monto) && m.monto > 0 && !Number.isNaN(Date.parse(m.fecha)));
+  if (!movOk) return null;
+  const inversiones = Array.isArray(e.inversionesActivas) ? e.inversionesActivas : [];
+  const invOk = inversiones.every((i) => i && Number.isFinite(i.monto) && i.monto > 0
+    && Number.isFinite(i.tasaAnual) && i.tasaAnual > 0
+    && typeof i.fechaInicio === "string" && Number.isFinite(i.ultimoCorte));
+  if (!invOk) return null;
+  return { saldos: e.saldos, movimientos: e.movimientos, inversionesActivas: inversiones };
+}
+
+$("importarPartida").addEventListener("click", () => $("archivoPartida").click());
+$("archivoPartida").addEventListener("change", async (evento) => {
+  const archivo = evento.target.files[0];
+  evento.target.value = "";
+  if (!archivo) return;
+  let datos;
+  try { datos = JSON.parse(await archivo.text()); } catch (e) { datos = null; }
+  const nuevoEstado = validarRespaldo(datos);
+  if (!nuevoEstado) {
+    alert("Ese archivo no es un respaldo válido de Invera Quest. Tu partida actual no cambió.");
+    return;
+  }
+  const neto = patrimonioNeto(nuevoEstado.saldos);
+  const fecha = datos.exportadoEl ? new Date(datos.exportadoEl).toLocaleDateString("es-MX") : "fecha desconocida";
+  const resumen = `Respaldo del ${fecha}\nPatrimonio neto: ${formato.format(neto)}\nMovimientos: ${nuevoEstado.movimientos.length}\nInversiones activas: ${nuevoEstado.inversionesActivas.length}\n\n¿Reemplazar tu partida actual? Antes se descargará un respaldo de la actual.`;
+  if (!confirm(resumen)) return;
+  descargarJson("invera-quest-partida-antes-de-importar.json", respaldoActual());
+  estado = nuevoEstado;
+  guardarEstado();
+  aplicarInteresCompuesto();
+  renderInversiones();
+  render(true);
+  alert("Partida importada. Bienvenido de vuelta, héroe. ⚔️");
+});
