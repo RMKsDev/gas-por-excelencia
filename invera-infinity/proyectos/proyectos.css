@@ -192,6 +192,8 @@ body {
 }
 .card:hover .card__icon { transform: translateY(-3px) rotate(-3deg); }
 .card__icon svg { width: 36px; height: 36px; }
+.card__icon--logo { overflow: hidden; padding: 0; }
+.card__icon--logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .card__status {
   display: flex; align-items: center; gap: 8px;
