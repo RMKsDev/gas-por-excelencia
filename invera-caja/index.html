@@ -16,7 +16,7 @@
       <img src="logo-invera-caja.svg" alt="" width="46" height="46">
       <span><strong>INVERA CAJA</strong><small>Cobra, controla y crece</small></span>
     </a>
-    <span class="badge">v1 de prueba · datos en este dispositivo</span>
+    <span class="badge">v1.1 de prueba · datos en este dispositivo</span>
   </header>
 
   <nav class="tabs" aria-label="Secciones de Invera Caja">
@@ -44,10 +44,16 @@
           <div class="total-row"><span>Total</span><strong id="carrito-total">$0.00</strong></div>
 
           <fieldset class="pay-methods">
-            <legend>Método de pago</legend>
-            <label><input type="radio" name="metodo" value="efectivo" checked> Efectivo</label>
-            <label><input type="radio" name="metodo" value="transferencia"> Transferencia</label>
-            <label><input type="radio" name="metodo" value="tarjeta"> Tarjeta externa</label>
+            <legend>Pago (puedes repartirlo)</legend>
+            <div class="pay-quick">
+              <button type="button" class="small-btn" data-todo="efectivo">Todo efectivo</button>
+              <button type="button" class="small-btn" data-todo="transferencia">Todo transferencia</button>
+              <button type="button" class="small-btn" data-todo="tarjeta">Todo tarjeta</button>
+            </div>
+            <label class="field"><span>💵 Efectivo (MXN)</span><input id="pago-efectivo-monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+            <label class="field"><span>🏦 Transferencia (MXN)</span><input id="pago-transferencia-monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+            <label class="field"><span>💳 Tarjeta externa (MXN)</span><input id="pago-tarjeta-monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+            <p class="change" id="pago-estado">Falta por pagar: <strong id="pago-falta">$0.00</strong></p>
           </fieldset>
 
           <div id="pago-efectivo" class="field">
@@ -75,7 +81,7 @@
             <label class="field"><span>Costo MXN (opcional)</span><input id="producto-costo" type="number" min="0" step="0.01" inputmode="decimal"></label>
           </div>
           <div class="field-row">
-            <label class="field"><span>Existencia *</span><input id="producto-existencia" required type="number" step="1" value="0"></label>
+            <label class="field"><span>Existencia *</span><input id="producto-existencia" required type="number" min="0" step="1" value="0"></label>
             <label class="field"><span>Existencia mínima</span><input id="producto-minimo" type="number" min="0" step="1" value="3"></label>
           </div>
           <button class="primary" type="submit">Guardar producto</button>
@@ -148,7 +154,7 @@
     </div>
   </div>
 
-  <footer>© 2026 Invera Infinity · Invera Caja v1 de prueba</footer>
+  <footer>© 2026 Invera Infinity · Invera Caja v1.1 de prueba</footer>
   <script src="index.js"></script>
 </body>
 </html>
