@@ -18,8 +18,8 @@ const soloDigitos = (t) => t.replace(/[^\d]/g, "");
 const esc = (t) => t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 
 // Quoted-printable UTF-8: los escáneres que ignoran CHARSET dejan de ver símbolos chinos.
-const qp = (t) => [...new TextEncoder().encode(esc(t))]
-  .map((b) => (b === 32 || (b >= 33 && b <= 126 && b !== 61) ? String.fromCharCode(b) : `=${b.toString(16).toUpperCase().padStart(2, "0")}`))
+const qp = (t) => [...new TextEncoder().encode(t)]
+  .map((b) => (b === 32 || (b >= 33 && b <= 126 && b !== 61 && b !== 59 && b !== 92) ? String.fromCharCode(b) : `=${b.toString(16).toUpperCase().padStart(2, "0")}`))
   .join("");
 
 function vcard(d) {
@@ -37,7 +37,7 @@ function vcard(d) {
   return lineas.join("\r\n");
 }
 
-function actualizar() {
+function actualizar(generarQR = true) {
   const d = datos();
   $("tnNombre").textContent = d.negocio || "Tu negocio";
   $("tnGiro").textContent = d.giro || "Tu giro aquí";
@@ -58,7 +58,7 @@ function actualizar() {
     $("tnEnlaces").appendChild(a);
   });
   $("mensaje").textContent = d.negocio ? "" : "Escribe el nombre de tu negocio para generar tu QR.";
-  if (typeof QRCodeStyling === "undefined") return;
+  if (!generarQR || typeof QRCodeStyling === "undefined") return;
   const opciones = {
     width: 280, height: 280, type: "canvas", data: vcard(d),
     dotsOptions: { color: $("campo-color").value, type: $("campo-estilo").value },
@@ -74,9 +74,10 @@ function actualizar() {
 }
 
 document.querySelectorAll("input, select").forEach((el) => {
-  el.addEventListener("input", actualizar);
-  el.addEventListener("change", actualizar);
+  el.addEventListener("input", () => actualizar(false));
+  el.addEventListener("change", () => actualizar(false));
 });
+$("btn-generar").addEventListener("click", () => actualizar(true));
 
 function descargar(nombre, blob) {
   const a = document.createElement("a");
@@ -87,7 +88,8 @@ function descargar(nombre, blob) {
 }
 
 $("download-btn").addEventListener("click", () => {
-  if (!datos().negocio) { actualizar(); return; }
+  if (!datos().negocio) { actualizar(false); return; }
+  actualizar(true);
   if (qrCode) qrCode.download({ name: "invera-card-qr", extension: "png" });
 });
 $("download-vcf-btn").addEventListener("click", () => {
