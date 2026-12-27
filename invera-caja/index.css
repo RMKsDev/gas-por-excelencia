@@ -19,3 +19,5 @@ footer{text-align:center;color:var(--muted);padding:22px}
 @media(max-width:520px){.field-row{grid-template-columns:1fr}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:1fr 1fr}.modal-actions{grid-template-columns:1fr}}
 @media print{body>*{display:none!important}.modal{display:block!important;position:static;background:white;padding:0}.modal-card{border:0;background:white;padding:0;width:100%}.modal-actions{display:none!important}.ticket{border-radius:0}}
 [hidden]{display:none!important}.pay-quick{display:flex;gap:7px;flex-wrap:wrap}.pay-methods .field{margin:4px 0}
+
+@media(max-width:980px){.pos-grid{grid-template-columns:1fr}.cart{position:static}.cart-line{flex-wrap:wrap}}

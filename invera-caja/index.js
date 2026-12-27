@@ -106,9 +106,22 @@ function estadoInicial() {
   };
 }
 function totalLineas(lineas) { return lineas.reduce((s, l) => s + l.cantidad * l.precioCentavos, 0); }
+function aplicarPago(total, capturado) {
+  const electronico = capturado.transferencia + capturado.tarjeta;
+  const sobraElectronico = Math.max(electronico - total, 0);
+  const faltaAntesEfectivo = Math.max(total - electronico, 0);
+  const efectivoAplicado = Math.min(capturado.efectivo, faltaAntesEfectivo);
+  return {
+    pagos: { efectivo: efectivoAplicado, transferencia: capturado.transferencia, tarjeta: capturado.tarjeta },
+    recibido: efectivoAplicado > 0 ? capturado.efectivo : null,
+    cambio: efectivoAplicado > 0 ? capturado.efectivo - efectivoAplicado : null,
+    falta: faltaAntesEfectivo - efectivoAplicado,
+    sobraElectronico
+  };
+}
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { dinero, parsePesos, validarEstado, estadoInicial, totalLineas, pagosDeVenta, etiquetaPago };
+  module.exports = { dinero, parsePesos, validarEstado, estadoInicial, totalLineas, pagosDeVenta, etiquetaPago, aplicarPago };
 }
 
 if (typeof document !== "undefined") {
@@ -186,19 +199,16 @@ if (typeof document !== "undefined") {
   }
   function actualizarCambio() {
     const total = totalLineas(lineasCarrito());
-    const pagos = pagosCapturados();
-    const invalido = Object.values(pagos).some((v) => v === null);
-    const suma = invalido ? 0 : Object.values(pagos).reduce((a, b) => a + b, 0);
-    const falta = total - suma;
+    const capturado = pagosCapturados();
+    const invalido = Object.values(capturado).some((v) => v === null);
+    const r = invalido ? null : aplicarPago(total, capturado);
     $("pago-estado").innerHTML = invalido ? 'Revisa los montos: <strong style="color:var(--danger)">hay un monto inválido</strong>'
-      : falta > 0 ? `Falta por pagar: <strong id="pago-falta" style="color:var(--danger)">${dinero(falta)}</strong>`
-      : falta < 0 ? `Sobra en el pago: <strong id="pago-falta" style="color:var(--danger)">${dinero(-falta)}</strong>`
-      : 'Pago completo: <strong id="pago-falta" style="color:var(--ok)">cuadra exacto ✅</strong>';
-    const efectivo = invalido ? 0 : pagos.efectivo;
-    $("pago-efectivo").hidden = efectivo <= 0;
-    const recibido = parsePesos($("recibido").value);
-    $("cambio").textContent = recibido === null ? dinero(0) : dinero(recibido - efectivo);
-    $("cambio").style.color = recibido !== null && recibido < efectivo ? "var(--danger)" : "var(--ok)";
+      : r.sobraElectronico > 0 ? `Transferencia/tarjeta se pasa por: <strong id="pago-falta" style="color:var(--danger)">${dinero(r.sobraElectronico)}</strong>`
+      : r.falta > 0 ? `Falta por pagar: <strong id="pago-falta" style="color:var(--danger)">${dinero(r.falta)}</strong>`
+      : total > 0 ? `Pago completo: <strong id="pago-falta" style="color:var(--ok)">cuadra exacto ✅</strong>${r.pagos.efectivo > 0 ? ` · se aplican ${dinero(r.pagos.efectivo)} en efectivo` : ""}`
+      : 'Falta por pagar: <strong id="pago-falta">$0.00</strong>';
+    $("cambio").textContent = dinero(r && r.cambio ? r.cambio : 0);
+    $("cambio").style.color = "var(--ok)";
   }
   function confirmarVenta() {
     const lineas = lineasCarrito();
@@ -208,23 +218,17 @@ if (typeof document !== "undefined") {
       if (!p || l.cantidad > p.existencia) return alert(`Sin existencia suficiente de “${l.nombre}”. Sin existencia no se vende; revisa el inventario.`);
     }
     const total = totalLineas(lineas);
-    const pagos = pagosCapturados();
-    if (Object.values(pagos).some((v) => v === null)) return alert("Hay un monto de pago inválido.");
-    const sumaPagos = Object.values(pagos).reduce((a, b) => a + b, 0);
-    if (sumaPagos < total) return alert(`Faltan ${dinero(total - sumaPagos)} por pagar. Reparte el total entre efectivo, transferencia y tarjeta.`);
-    if (sumaPagos > total) return alert(`El pago se pasa por ${dinero(sumaPagos - total)}. La suma debe dar exactamente el total.`);
-    let recibido = null, cambio = null;
-    if (pagos.efectivo > 0) {
-      recibido = parsePesos($("recibido").value);
-      if (recibido === null) return alert("Escribe cuánto efectivo entregó el cliente.");
-      if (recibido < pagos.efectivo) return alert(`Faltan ${dinero(pagos.efectivo - recibido)} en efectivo para completar el cobro.`);
-      cambio = recibido - pagos.efectivo;
-    }
+    const capturado = pagosCapturados();
+    if (Object.values(capturado).some((v) => v === null)) return alert("Hay un monto de pago inválido.");
+    const r = aplicarPago(total, capturado);
+    if (r.sobraElectronico > 0) return alert(`Transferencia/tarjeta se pasa por ${dinero(r.sobraElectronico)}. Esos montos no dan cambio; ajústalos al total.`);
+    if (r.falta > 0) return alert(`Faltan ${dinero(r.falta)} por pagar.`);
+    const pagos = r.pagos, recibido = r.recibido, cambio = r.cambio;
     const usados = Object.keys(METODOS).filter((m) => pagos[m] > 0);
     const venta = { id: "venta-" + Date.now() + "-" + estado.siguienteFolio, folio: estado.siguienteFolio++, fecha: new Date().toISOString(), lineas, totalCentavos: total, metodo: usados.length === 1 ? usados[0] : "mixto", pagos, recibidoCentavos: recibido, cambioCentavos: cambio, estado: "completada" };
     for (const l of lineas) { const p = producto(l.productoId); if (p) p.existencia -= l.cantidad; }
     estado.ventas.push(venta); guardar();
-    carrito.clear(); $("recibido").value = ""; for (const m of Object.keys(METODOS)) $("pago-" + m + "-monto").value = "";
+    carrito.clear(); for (const m of Object.keys(METODOS)) $("pago-" + m + "-monto").value = "";
     renderTodo(); mostrarTicket(venta);
   }
 
@@ -328,7 +332,6 @@ if (typeof document !== "undefined") {
     for (const m of Object.keys(METODOS)) $("pago-" + m + "-monto").value = m === b.dataset.todo && total > 0 ? (total / 100).toFixed(2) : "";
     actualizarCambio();
   }));
-  $("recibido").addEventListener("input", actualizarCambio);
   $("confirmar-venta").addEventListener("click", confirmarVenta);
   $("vaciar-carrito").addEventListener("click", () => { carrito.clear(); renderProductosCobro(); renderCarrito(); });
   $("cerrar-ticket").addEventListener("click", () => { $("ticket-modal").hidden = true; });

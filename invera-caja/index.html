@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#03142f">
   <title>Invera Caja | Invera Infinity</title>
   <link rel="icon" href="logo-invera-caja.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="index.css?v=1.1">
+  <link rel="stylesheet" href="index.css?v=1.2">
 </head>
 <body>
   <header class="topbar">
@@ -16,7 +16,7 @@
       <img src="logo-invera-caja.svg" alt="" width="46" height="46">
       <span><strong>INVERA CAJA</strong><small>Cobra, controla y crece</small></span>
     </a>
-    <span class="badge">v1.1 de prueba · datos en este dispositivo</span>
+    <span class="badge">v1.2 de prueba · datos en este dispositivo</span>
   </header>
 
   <nav class="tabs" aria-label="Secciones de Invera Caja">
@@ -50,17 +50,12 @@
               <button type="button" class="small-btn" data-todo="transferencia">Todo transferencia</button>
               <button type="button" class="small-btn" data-todo="tarjeta">Todo tarjeta</button>
             </div>
-            <label class="field"><span>💵 Efectivo (MXN)</span><input id="pago-efectivo-monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+            <label class="field"><span>💵 Efectivo entregado (MXN)</span><input id="pago-efectivo-monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
             <label class="field"><span>🏦 Transferencia (MXN)</span><input id="pago-transferencia-monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
             <label class="field"><span>💳 Tarjeta externa (MXN)</span><input id="pago-tarjeta-monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
             <p class="change" id="pago-estado">Falta por pagar: <strong id="pago-falta">$0.00</strong></p>
-          </fieldset>
-
-          <div id="pago-efectivo" class="field">
-            <label for="recibido">Efectivo recibido (MXN)</label>
-            <input id="recibido" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
             <p class="change">Cambio: <strong id="cambio">$0.00</strong></p>
-          </div>
+          </fieldset>
 
           <button id="confirmar-venta" type="button" class="primary big">Confirmar cobro</button>
           <button id="vaciar-carrito" type="button" class="ghost">Vaciar carrito</button>
@@ -154,7 +149,7 @@
     </div>
   </div>
 
-  <footer>© 2026 Invera Infinity · Invera Caja v1.1 de prueba</footer>
-  <script src="index.js?v=1.1"></script>
+  <footer>© 2026 Invera Infinity · Invera Caja v1.2 de prueba</footer>
+  <script src="index.js?v=1.2"></script>
 </body>
 </html>
