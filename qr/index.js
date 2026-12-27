@@ -19,14 +19,14 @@ const esc = (t) => t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "
 
 function vcard(d) {
   const lineas = ["BEGIN:VCARD", "VERSION:3.0",
-    `FN:${esc(d.negocio || "Mi negocio")}`, `ORG:${esc(d.negocio || "Mi negocio")}`];
-  if (d.giro) lineas.push(`TITLE:${esc(d.giro)}`);
+    `FN;CHARSET=UTF-8:${esc(d.negocio || "Mi negocio")}`, `ORG;CHARSET=UTF-8:${esc(d.negocio || "Mi negocio")}`];
+  if (d.giro) lineas.push(`TITLE;CHARSET=UTF-8:${esc(d.giro)}`);
   if (d.telefono) lineas.push(`TEL;TYPE=WORK,VOICE:${esc(d.telefono)}`);
   if (d.whatsapp) lineas.push(`TEL;TYPE=CELL:${esc(d.whatsapp)}`);
   if (d.email) lineas.push(`EMAIL;TYPE=WORK:${esc(d.email)}`);
-  if (d.direccion) lineas.push(`ADR;TYPE=WORK:;;${esc(d.direccion)};;;;`);
+  if (d.direccion) lineas.push(`ADR;TYPE=WORK;CHARSET=UTF-8:;;${esc(d.direccion)};;;;`);
   if (d.url) lineas.push(`URL:${esc(d.url)}`);
-  if (d.horario) lineas.push(`NOTE:Horario: ${esc(d.horario)}`);
+  if (d.horario) lineas.push(`NOTE;CHARSET=UTF-8:Horario: ${esc(d.horario)}`);
   lineas.push("END:VCARD");
   return lineas.join("\r\n");
 }
@@ -92,24 +92,44 @@ $("download-vcf-btn").addEventListener("click", () => {
 $("download-card-btn").addEventListener("click", () => {
   const d = datos();
   if (!d.negocio) { actualizar(); return; }
+  const lineas = [d.whatsapp && `WhatsApp: ${d.whatsapp}`, d.telefono && `Tel: ${d.telefono}`,
+    d.email, d.direccion, d.horario && `Horario: ${d.horario}`, d.url].filter(Boolean);
   const c = document.createElement("canvas");
-  c.width = 900; c.height = 560;
+  const medidor = c.getContext("2d");
+  const envolver = (texto, fuente, maximo) => {
+    medidor.font = fuente;
+    const palabras = String(texto).split(/\s+/);
+    const filas = [];
+    let fila = "";
+    palabras.forEach((palabra) => {
+      const prueba = fila ? `${fila} ${palabra}` : palabra;
+      if (medidor.measureText(prueba).width > maximo && fila) { filas.push(fila); fila = palabra; }
+      else fila = prueba;
+    });
+    if (fila) filas.push(fila);
+    return filas;
+  };
+  const nombreFilas = envolver(d.negocio, "bold 58px sans-serif", 800);
+  const giroFilas = d.giro ? envolver(d.giro, "bold 34px sans-serif", 800) : [];
+  const datoFilas = lineas.flatMap((linea) => envolver(linea, "30px sans-serif", 800));
+  c.width = 900;
+  c.height = 250 + nombreFilas.length * 68 + giroFilas.length * 48 + datoFilas.length * 46 + 70;
   const x = c.getContext("2d");
-  const g = x.createLinearGradient(0, 0, 900, 560);
+  const g = x.createLinearGradient(0, 0, 900, c.height);
   g.addColorStop(0, "#06204a"); g.addColorStop(1, "#04142e");
-  x.fillStyle = g; x.fillRect(0, 0, 900, 560);
-  x.strokeStyle = "rgba(212,175,55,.8)"; x.lineWidth = 4; x.strokeRect(18, 18, 864, 524);
-  x.fillStyle = "#d4af37"; x.font = "bold 30px sans-serif"; x.textAlign = "center";
+  x.fillStyle = g; x.fillRect(0, 0, 900, c.height);
+  x.strokeStyle = "rgba(212,175,55,.8)"; x.lineWidth = 4; x.strokeRect(18, 18, 864, c.height - 36);
+  x.textAlign = "center";
+  x.fillStyle = "#d4af37"; x.font = "bold 30px sans-serif";
   x.fillText("∞ INVERA INFINITY", 450, 80);
+  let y = 165;
   x.fillStyle = "#ffffff"; x.font = "bold 58px sans-serif";
-  x.fillText(d.negocio.slice(0, 28), 450, 180);
+  nombreFilas.forEach((fila) => { x.fillText(fila, 450, y); y += 68; });
   x.fillStyle = "#d4af37"; x.font = "bold 34px sans-serif";
-  if (d.giro) x.fillText(d.giro.slice(0, 40), 450, 235);
+  giroFilas.forEach((fila) => { x.fillText(fila, 450, y); y += 48; });
+  y += 18;
   x.fillStyle = "rgba(255,255,255,.85)"; x.font = "30px sans-serif";
-  let y = 310;
-  [d.whatsapp && `WhatsApp: ${d.whatsapp}`, d.telefono && `Tel: ${d.telefono}`,
-   d.email, d.direccion, d.horario && `Horario: ${d.horario}`]
-    .filter(Boolean).forEach((linea) => { x.fillText(String(linea).slice(0, 48), 450, y); y += 46; });
+  datoFilas.forEach((fila) => { x.fillText(fila, 450, y); y += 46; });
   c.toBlob((blob) => descargar("invera-card-tarjeta.png", blob), "image/png");
 });
 
