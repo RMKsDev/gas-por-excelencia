@@ -17,6 +17,11 @@ function datos() {
 const soloDigitos = (t) => t.replace(/[^\d]/g, "");
 const esc = (t) => t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 
+// Quoted-printable UTF-8: los escáneres que ignoran CHARSET dejan de ver símbolos chinos.
+const qp = (t) => [...new TextEncoder().encode(esc(t))]
+  .map((b) => (b === 32 || (b >= 33 && b <= 126 && b !== 61) ? String.fromCharCode(b) : `=${b.toString(16).toUpperCase().padStart(2, "0")}`))
+  .join("");
+
 function vcard(d) {
   const lineas = ["BEGIN:VCARD", "VERSION:3.0",
     `N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;${qp(d.negocio || "Mi negocio")};;;`,
@@ -27,7 +32,7 @@ function vcard(d) {
   if (d.email) lineas.push(`EMAIL;TYPE=WORK:${esc(d.email)}`);
   if (d.direccion) lineas.push(`ADR;TYPE=WORK;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;${qp(d.direccion)};;;;`);
   if (d.url) lineas.push(`URL:${esc(d.url)}`);
-  if (d.horario) lineas.push(`NOTE;CHARSET=UTF-8:Horario: ${esc(d.horario)}`);
+  if (d.horario) lineas.push(`NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:${qp(`Horario: ${d.horario}`)}`);
   lineas.push("END:VCARD");
   return lineas.join("\r\n");
 }
