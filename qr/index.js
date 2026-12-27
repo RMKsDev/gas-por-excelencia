@@ -114,7 +114,7 @@ $("download-card-btn").addEventListener("click", () => {
   const giroFilas = d.giro ? envolver(d.giro, "bold 34px sans-serif", 800) : [];
   const datoFilas = lineas.flatMap((linea) => envolver(linea, "30px sans-serif", 800));
   c.width = 900;
-  c.height = 250 + nombreFilas.length * 68 + giroFilas.length * 48 + datoFilas.length * 46 + 70;
+  c.height = 165 + nombreFilas.length * 68 + giroFilas.length * 48 + 18 + datoFilas.length * 46 + 55;
   const x = c.getContext("2d");
   const g = x.createLinearGradient(0, 0, 900, c.height);
   g.addColorStop(0, "#06204a"); g.addColorStop(1, "#04142e");
