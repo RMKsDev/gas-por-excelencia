@@ -15,6 +15,11 @@ function datos() {
   };
 }
 const soloDigitos = (t) => t.replace(/[^\d]/g, "");
+// WhatsApp exige lada de país: un número mexicano de 10 dígitos recibe el 52.
+const numeroWhatsApp = (t) => {
+  const d = soloDigitos(t);
+  return d.length === 10 ? `52${d}` : d;
+};
 const esc = (t) => t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 
 // Quoted-printable UTF-8: los escáneres que ignoran CHARSET dejan de ver símbolos chinos.
@@ -46,7 +51,7 @@ function actualizar(generarQR = true) {
   $("tnIniciales").textContent = d.negocio
     ? d.negocio.split(/\s+/).slice(0, 2).map((p) => p[0].toUpperCase()).join("") : "∞";
   const enlaces = [];
-  if (d.whatsapp) enlaces.push(["WhatsApp", `https://wa.me/${soloDigitos(d.whatsapp)}`]);
+  if (d.whatsapp) enlaces.push(["WhatsApp", `https://wa.me/${numeroWhatsApp(d.whatsapp)}`]);
   if (d.telefono) enlaces.push(["Llamar", `tel:${soloDigitos(d.telefono)}`]);
   if (d.email) enlaces.push(["Correo", `mailto:${d.email}`]);
   if (d.direccion) enlaces.push(["Cómo llegar", `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.direccion)}`]);
@@ -110,6 +115,14 @@ $("download-card-btn").addEventListener("click", () => {
     const filas = [];
     let fila = "";
     palabras.forEach((palabra) => {
+      // Palabra larga sin espacios (un correo, una URL): se parte por caracteres.
+      while (medidor.measureText(palabra).width > maximo) {
+        let corte = palabra.length;
+        while (corte > 1 && medidor.measureText(palabra.slice(0, corte)).width > maximo) corte -= 1;
+        if (fila) { filas.push(fila); fila = ""; }
+        filas.push(palabra.slice(0, corte));
+        palabra = palabra.slice(corte);
+      }
       const prueba = fila ? `${fila} ${palabra}` : palabra;
       if (medidor.measureText(prueba).width > maximo && fila) { filas.push(fila); fila = palabra; }
       else fila = prueba;
