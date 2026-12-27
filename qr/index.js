@@ -19,12 +19,13 @@ const esc = (t) => t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "
 
 function vcard(d) {
   const lineas = ["BEGIN:VCARD", "VERSION:3.0",
-    `FN;CHARSET=UTF-8:${esc(d.negocio || "Mi negocio")}`, `ORG;CHARSET=UTF-8:${esc(d.negocio || "Mi negocio")}`];
-  if (d.giro) lineas.push(`TITLE;CHARSET=UTF-8:${esc(d.giro)}`);
+    `N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;${qp(d.negocio || "Mi negocio")};;;`,
+    `FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:${qp(d.negocio || "Mi negocio")}`, `ORG;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:${qp(d.negocio || "Mi negocio")}`];
+  if (d.giro) lineas.push(`TITLE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:${qp(d.giro)}`);
   if (d.telefono) lineas.push(`TEL;TYPE=WORK,VOICE:${esc(d.telefono)}`);
   if (d.whatsapp) lineas.push(`TEL;TYPE=CELL:${esc(d.whatsapp)}`);
   if (d.email) lineas.push(`EMAIL;TYPE=WORK:${esc(d.email)}`);
-  if (d.direccion) lineas.push(`ADR;TYPE=WORK;CHARSET=UTF-8:;;${esc(d.direccion)};;;;`);
+  if (d.direccion) lineas.push(`ADR;TYPE=WORK;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;${qp(d.direccion)};;;;`);
   if (d.url) lineas.push(`URL:${esc(d.url)}`);
   if (d.horario) lineas.push(`NOTE;CHARSET=UTF-8:Horario: ${esc(d.horario)}`);
   lineas.push("END:VCARD");
