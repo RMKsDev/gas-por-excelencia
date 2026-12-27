@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Invera Caja">
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#03142f"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#d4af37" stroke-width="3"/>
+  <rect x="38" y="22" width="52" height="34" rx="6" fill="#ffffff"/>
+  <path d="M48 32h32M48 42h20" stroke="#03142f" stroke-width="5" stroke-linecap="round"/>
+  <path d="M28 62h72l-7 38H35z" fill="#0a2a5e" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M45 82c6-9 14-9 19 0 5-9 13-9 19 0-6 9-14 9-19 0-5 9-13 9-19 0z" fill="none" stroke="#d4af37" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="92" cy="70" r="4" fill="#ffffff"/>
+</svg>

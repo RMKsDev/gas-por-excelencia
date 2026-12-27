@@ -1,0 +1,339 @@
+"use strict";
+const CLAVE = "inveraCajaV1";
+const METODOS = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta externa" };
+
+function dinero(centavos) {
+  const signo = centavos < 0 ? "-" : "";
+  return signo + "$" + (Math.abs(centavos) / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function parsePesos(valor) {
+  if (typeof valor === "number") valor = String(valor);
+  if (typeof valor !== "string") return null;
+  const limpio = valor.trim().replace(/[$,\s]/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return null;
+  const [pesos, decimales = ""] = limpio.split(".");
+  const centavos = Number(pesos) * 100 + Number(decimales.padEnd(2, "0"));
+  return Number.isSafeInteger(centavos) ? centavos : null;
+}
+function esEnteroEnRango(v, min, max) { return Number.isInteger(v) && v >= min && v <= max; }
+function fechaValida(v) {
+  if (typeof v !== "string") return false;
+  const f = new Date(v);
+  return !Number.isNaN(f.getTime()) && f.getTime() <= Date.now() + 86400000 && f.getFullYear() >= 2020;
+}
+function validarEstado(e) {
+  if (!e || typeof e !== "object" || Array.isArray(e)) return "El archivo no contiene un respaldo válido.";
+  if (e.version !== 1) return "Versión de respaldo no reconocida.";
+  if (typeof e.negocio !== "string" || e.negocio.length > 80) return "Nombre del negocio inválido.";
+  if (typeof e.mensajeTicket !== "string" || e.mensajeTicket.length > 120) return "Mensaje del ticket inválido.";
+  if (!esEnteroEnRango(e.siguienteFolio, 1, 100000000)) return "Folio inválido.";
+  if (!Array.isArray(e.productos) || e.productos.length > 5000) return "Lista de productos inválida.";
+  if (!Array.isArray(e.ventas) || e.ventas.length > 100000) return "Lista de ventas inválida.";
+  if (!Array.isArray(e.cortes) || e.cortes.length > 10000) return "Lista de cortes inválida.";
+  const ids = new Set();
+  for (const p of e.productos) {
+    if (!p || typeof p.id !== "string" || !p.id || ids.has(p.id)) return "Producto con identificador inválido o repetido.";
+    ids.add(p.id);
+    if (typeof p.nombre !== "string" || !p.nombre.trim() || p.nombre.length > 80) return "Producto con nombre inválido.";
+    if (typeof p.codigo !== "string" || p.codigo.length > 40) return "Producto con código inválido.";
+    if (!esEnteroEnRango(p.precioCentavos, 1, 100000000)) return "Producto con precio inválido.";
+    if (!(p.costoCentavos === null || esEnteroEnRango(p.costoCentavos, 0, 100000000))) return "Producto con costo inválido.";
+    if (!esEnteroEnRango(p.existencia, -1000000, 1000000)) return "Producto con existencia inválida.";
+    if (!esEnteroEnRango(p.minimo, 0, 1000000)) return "Producto con mínimo inválido.";
+    if (typeof p.activo !== "boolean") return "Producto con estado inválido.";
+  }
+  const folios = new Set();
+  for (const v of e.ventas) {
+    if (!v || typeof v.id !== "string" || !v.id || !esEnteroEnRango(v.folio, 1, 100000000) || folios.has(v.folio)) return "Venta con folio inválido o repetido.";
+    folios.add(v.folio);
+    if (!fechaValida(v.fecha)) return "Venta con fecha inválida.";
+    if (!Object.prototype.hasOwnProperty.call(METODOS, v.metodo)) return "Venta con método inválido.";
+    if (!["completada", "cancelada"].includes(v.estado)) return "Venta con estado inválido.";
+    if (!Array.isArray(v.lineas) || !v.lineas.length || v.lineas.length > 500) return "Venta sin líneas válidas.";
+    let total = 0;
+    for (const l of v.lineas) {
+      if (!l || typeof l.productoId !== "string" || typeof l.nombre !== "string" || !l.nombre || l.nombre.length > 80) return "Línea de venta inválida.";
+      if (!esEnteroEnRango(l.cantidad, 1, 100000) || !esEnteroEnRango(l.precioCentavos, 1, 100000000)) return "Línea de venta con cantidad o precio inválido.";
+      total += l.cantidad * l.precioCentavos;
+      if (!Number.isSafeInteger(total)) return "Total de venta fuera de rango.";
+    }
+    if (v.totalCentavos !== total) return "El total de una venta no coincide con sus líneas.";
+    if (v.metodo === "efectivo") {
+      if (!esEnteroEnRango(v.recibidoCentavos, total, 1000000000)) return "Efectivo recibido inválido.";
+      if (v.cambioCentavos !== v.recibidoCentavos - total) return "El cambio de una venta no coincide.";
+    } else if (v.recibidoCentavos !== null || v.cambioCentavos !== null) return "Venta no en efectivo con datos de cambio inválidos.";
+  }
+  for (const c of e.cortes) {
+    if (!c || typeof c.id !== "string" || !c.id || !fechaValida(c.fecha)) return "Corte inválido.";
+    if (!esEnteroEnRango(c.esperadoCentavos, 0, 1000000000) || !esEnteroEnRango(c.contadoCentavos, 0, 1000000000)) return "Corte con montos inválidos.";
+    if (c.diferenciaCentavos !== c.contadoCentavos - c.esperadoCentavos) return "La diferencia de un corte no coincide.";
+    if (typeof c.nota !== "string" || c.nota.length > 120) return "Nota de corte inválida.";
+  }
+  return null;
+}
+function estadoInicial() {
+  const ejemplo = (id, nombre, codigo, precio, existencia) => ({ id: "ejemplo-" + id, nombre, codigo, precioCentavos: precio, costoCentavos: null, existencia, minimo: 3, activo: true });
+  return {
+    version: 1, negocio: "Mi tienda", mensajeTicket: "¡Gracias por tu compra!", siguienteFolio: 1,
+    productos: [
+      ejemplo("agua", "Agua 600 ml", "001", 1200, 24), ejemplo("refresco", "Refresco lata", "002", 1800, 18),
+      ejemplo("papas", "Papas fritas", "003", 1600, 15), ejemplo("galletas", "Galletas", "004", 1400, 12),
+      ejemplo("cafe", "Café americano", "005", 3500, 20), ejemplo("pan", "Pan dulce", "006", 1500, 10)
+    ], ventas: [], cortes: []
+  };
+}
+function totalLineas(lineas) { return lineas.reduce((s, l) => s + l.cantidad * l.precioCentavos, 0); }
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { dinero, parsePesos, validarEstado, estadoInicial, totalLineas };
+}
+
+if (typeof document !== "undefined") {
+  let estado = cargar();
+  let carrito = new Map();
+  let ventaTicket = null;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const hoyClave = (f = new Date()) => f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0") + "-" + String(f.getDate()).padStart(2, "0");
+  const ventasHoy = () => estado.ventas.filter((v) => hoyClave(new Date(v.fecha)) === hoyClave());
+  const completadasHoy = () => ventasHoy().filter((v) => v.estado === "completada");
+
+  function cargar() {
+    try {
+      const guardado = JSON.parse(localStorage.getItem(CLAVE));
+      if (guardado && !validarEstado(guardado)) return guardado;
+    } catch (_) { /* datos corruptos: se empieza limpio */ }
+    return estadoInicial();
+  }
+  function guardar() { localStorage.setItem(CLAVE, JSON.stringify(estado)); }
+  function producto(id) { return estado.productos.find((p) => p.id === id); }
+  function lineasCarrito() {
+    return [...carrito.entries()].map(([id, cantidad]) => {
+      const p = producto(id);
+      return { productoId: id, nombre: p.nombre, cantidad, precioCentavos: p.precioCentavos };
+    });
+  }
+
+  function renderProductosCobro() {
+    const q = $("buscar-producto").value.trim().toLowerCase();
+    const lista = estado.productos.filter((p) => p.activo && (!q || p.nombre.toLowerCase().includes(q) || p.codigo.toLowerCase().includes(q)));
+    $("rejilla-productos").innerHTML = lista.length ? lista.map((p) => `
+      <button type="button" class="product ${p.existencia <= p.minimo ? "low" : ""}" data-agregar="${esc(p.id)}">
+        <strong>${esc(p.nombre)}</strong><span class="price">${dinero(p.precioCentavos)}</span>
+        <small>${p.codigo ? "Código " + esc(p.codigo) + " · " : ""}Existencia: ${p.existencia}${p.existencia <= p.minimo ? " · ⚠️ bajo" : ""}</small>
+      </button>`).join("") : '<p class="empty">No hay productos que coincidan. Agrega uno en la pestaña Productos.</p>';
+    document.querySelectorAll("[data-agregar]").forEach((b) => b.addEventListener("click", () => agregar(b.dataset.agregar)));
+  }
+  function agregar(id) {
+    const p = producto(id); if (!p) return;
+    const actual = carrito.get(id) || 0;
+    if (actual + 1 > p.existencia && !confirm(`Solo hay ${p.existencia} de “${p.nombre}”. ¿Vender sin existencia de todos modos?`)) return;
+    carrito.set(id, actual + 1); renderCarrito();
+  }
+  function renderCarrito() {
+    const lineas = lineasCarrito();
+    $("carrito-lineas").innerHTML = lineas.length ? lineas.map((l) => `
+      <div class="line"><div><strong>${esc(l.nombre)}</strong><small>${dinero(l.precioCentavos)} c/u</small>
+      <button type="button" class="remove" data-quitar="${esc(l.productoId)}">Quitar</button></div>
+      <div><div class="qty"><button type="button" data-menos="${esc(l.productoId)}" aria-label="Quitar uno">−</button><strong>${l.cantidad}</strong><button type="button" data-mas="${esc(l.productoId)}" aria-label="Agregar uno">+</button></div>
+      <div class="line-total">${dinero(l.cantidad * l.precioCentavos)}</div></div></div>`).join("")
+      : '<p class="empty">Toca un producto para empezar el cobro.</p>';
+    $("carrito-total").textContent = dinero(totalLineas(lineas));
+    document.querySelectorAll("[data-mas]").forEach((b) => b.addEventListener("click", () => agregar(b.dataset.mas)));
+    document.querySelectorAll("[data-menos]").forEach((b) => b.addEventListener("click", () => {
+      const n = (carrito.get(b.dataset.menos) || 0) - 1;
+      if (n <= 0) carrito.delete(b.dataset.menos); else carrito.set(b.dataset.menos, n);
+      renderCarrito();
+    }));
+    document.querySelectorAll("[data-quitar]").forEach((b) => b.addEventListener("click", () => { carrito.delete(b.dataset.quitar); renderCarrito(); }));
+    actualizarCambio();
+  }
+  function metodo() { return document.querySelector('input[name="metodo"]:checked').value; }
+  function actualizarCambio() {
+    const total = totalLineas(lineasCarrito());
+    const recibido = parsePesos($("recibido").value);
+    $("pago-efectivo").hidden = metodo() !== "efectivo";
+    $("cambio").textContent = recibido === null ? dinero(0) : dinero(recibido - total);
+    $("cambio").style.color = recibido !== null && recibido < total ? "var(--danger)" : "var(--ok)";
+  }
+  function confirmarVenta() {
+    const lineas = lineasCarrito();
+    if (!lineas.length) return alert("El carrito está vacío, héroe. Agrega al menos un producto.");
+    const total = totalLineas(lineas); const m = metodo();
+    let recibido = null, cambio = null;
+    if (m === "efectivo") {
+      recibido = parsePesos($("recibido").value);
+      if (recibido === null) return alert("Escribe cuánto efectivo entregó el cliente.");
+      if (recibido < total) return alert(`Faltan ${dinero(total - recibido)} para completar el cobro.`);
+      cambio = recibido - total;
+    }
+    const venta = { id: "venta-" + Date.now() + "-" + estado.siguienteFolio, folio: estado.siguienteFolio++, fecha: new Date().toISOString(), lineas, totalCentavos: total, metodo: m, recibidoCentavos: recibido, cambioCentavos: cambio, estado: "completada" };
+    for (const l of lineas) { const p = producto(l.productoId); if (p) p.existencia -= l.cantidad; }
+    estado.ventas.push(venta); guardar();
+    carrito.clear(); $("recibido").value = "";
+    renderTodo(); mostrarTicket(venta);
+  }
+
+  function textoTicket(v) {
+    const fecha = new Date(v.fecha).toLocaleString("es-MX");
+    const lineas = v.lineas.map((l) => `${l.cantidad} × ${l.nombre}  ${dinero(l.cantidad * l.precioCentavos)}`).join("\n");
+    return `${estado.negocio}\nTicket #${v.folio} · ${fecha}\n${lineas}\nTotal: ${dinero(v.totalCentavos)}\nMétodo: ${METODOS[v.metodo]}${v.metodo === "efectivo" ? `\nRecibido: ${dinero(v.recibidoCentavos)}\nCambio: ${dinero(v.cambioCentavos)}` : ""}${v.estado === "cancelada" ? "\nVENTA CANCELADA" : ""}\n${estado.mensajeTicket}`;
+  }
+  function mostrarTicket(v) {
+    ventaTicket = v;
+    $("ticket").innerHTML = `<h2>${esc(estado.negocio)}</h2><p class="center">Ticket #${v.folio}<br>${esc(new Date(v.fecha).toLocaleString("es-MX"))}</p><hr>
+      ${v.lineas.map((l) => `<div class="ticket-row"><span>${l.cantidad} × ${esc(l.nombre)}</span><strong>${dinero(l.cantidad * l.precioCentavos)}</strong></div>`).join("")}<hr>
+      <div class="ticket-row"><span>Total</span><strong>${dinero(v.totalCentavos)}</strong></div>
+      <div class="ticket-row"><span>Método</span><span>${METODOS[v.metodo]}</span></div>
+      ${v.metodo === "efectivo" ? `<div class="ticket-row"><span>Recibido</span><span>${dinero(v.recibidoCentavos)}</span></div><div class="ticket-row"><span>Cambio</span><strong>${dinero(v.cambioCentavos)}</strong></div>` : ""}
+      ${v.estado === "cancelada" ? '<p class="center"><strong>VENTA CANCELADA</strong></p>' : ""}
+      <hr><p class="center">${esc(estado.mensajeTicket)}</p>`;
+    $("ticket-modal").hidden = false;
+  }
+
+  function renderProductos() {
+    $("lista-productos").innerHTML = estado.productos.length ? estado.productos.map((p) => `
+      <div class="item"><div><strong>${esc(p.nombre)}</strong> ${p.activo ? "" : '<span class="pill cancel">Inactivo</span>'} ${p.existencia <= p.minimo ? '<span class="pill low">Existencia baja</span>' : ""}
+      <small>${p.codigo ? "Código " + esc(p.codigo) + " · " : ""}${dinero(p.precioCentavos)} · Existencia ${p.existencia} · Mínimo ${p.minimo}${p.costoCentavos !== null ? " · Costo " + dinero(p.costoCentavos) : ""}</small></div>
+      <div class="item-actions"><button type="button" class="small-btn" data-editar="${esc(p.id)}">Editar</button>
+      <button type="button" class="small-btn" data-activar="${esc(p.id)}">${p.activo ? "Desactivar" : "Activar"}</button></div></div>`).join("")
+      : '<p class="empty">Todavía no hay productos.</p>';
+    document.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => editarProducto(b.dataset.editar)));
+    document.querySelectorAll("[data-activar]").forEach((b) => b.addEventListener("click", () => {
+      const p = producto(b.dataset.activar); p.activo = !p.activo; guardar(); renderTodo();
+    }));
+  }
+  function editarProducto(id) {
+    const p = producto(id); if (!p) return;
+    $("producto-id").value = p.id; $("producto-nombre").value = p.nombre; $("producto-codigo").value = p.codigo;
+    $("producto-precio").value = (p.precioCentavos / 100).toFixed(2);
+    $("producto-costo").value = p.costoCentavos === null ? "" : (p.costoCentavos / 100).toFixed(2);
+    $("producto-existencia").value = p.existencia; $("producto-minimo").value = p.minimo;
+    $("cancelar-edicion").hidden = false; $("producto-nombre").focus();
+  }
+  function limpiarFormProducto() { $("form-producto").reset(); $("producto-id").value = ""; $("producto-existencia").value = 0; $("producto-minimo").value = 3; $("cancelar-edicion").hidden = true; }
+
+  function renderVentas() {
+    const hoy = ventasHoy(), ok = completadasHoy();
+    const total = ok.reduce((s, v) => s + v.totalCentavos, 0);
+    const efectivo = ok.filter((v) => v.metodo === "efectivo").reduce((s, v) => s + v.totalCentavos, 0);
+    $("stat-total").textContent = dinero(total); $("stat-ventas").textContent = ok.length;
+    $("stat-promedio").textContent = dinero(ok.length ? Math.round(total / ok.length) : 0);
+    $("stat-efectivo").textContent = dinero(efectivo); $("corte-esperado").textContent = dinero(efectivo);
+    $("desglose-metodos").innerHTML = Object.keys(METODOS).map((m) => {
+      const suma = ok.filter((v) => v.metodo === m).reduce((s, v) => s + v.totalCentavos, 0);
+      return `<div class="item"><span>${METODOS[m]}</span><strong>${dinero(suma)}</strong></div>`;
+    }).join("");
+    $("lista-ventas").innerHTML = hoy.length ? [...hoy].reverse().map((v) => `
+      <div class="item"><div><strong>Ticket #${v.folio} · ${dinero(v.totalCentavos)}</strong> ${v.estado === "cancelada" ? '<span class="pill cancel">Cancelada</span>' : ""}
+      <small>${esc(new Date(v.fecha).toLocaleTimeString("es-MX"))} · ${METODOS[v.metodo]} · ${v.lineas.reduce((s, l) => s + l.cantidad, 0)} producto(s)</small></div>
+      <div class="item-actions"><button type="button" class="small-btn" data-ticket="${esc(v.id)}">Ticket</button>
+      ${v.estado === "completada" ? `<button type="button" class="small-btn danger" data-cancelar="${esc(v.id)}">Cancelar</button>` : ""}</div></div>`).join("")
+      : '<p class="empty">Aún no hay ventas hoy. La caja espera su primera misión.</p>';
+    document.querySelectorAll("[data-ticket]").forEach((b) => b.addEventListener("click", () => mostrarTicket(estado.ventas.find((v) => v.id === b.dataset.ticket))));
+    document.querySelectorAll("[data-cancelar]").forEach((b) => b.addEventListener("click", () => cancelarVenta(b.dataset.cancelar)));
+    $("lista-cortes").innerHTML = estado.cortes.length ? [...estado.cortes].reverse().slice(0, 10).map((c) => `
+      <div class="item"><div><strong>${esc(new Date(c.fecha).toLocaleString("es-MX"))}</strong><small>Esperado ${dinero(c.esperadoCentavos)} · Contado ${dinero(c.contadoCentavos)}${c.nota ? " · " + esc(c.nota) : ""}</small></div>
+      <strong style="color:${c.diferenciaCentavos === 0 ? "var(--ok)" : "var(--danger)"}">${dinero(c.diferenciaCentavos)}</strong></div>`).join("")
+      : '<p class="empty">Sin cortes guardados.</p>';
+    actualizarDiferenciaCorte();
+  }
+  function cancelarVenta(id) {
+    const v = estado.ventas.find((x) => x.id === id);
+    if (!v || v.estado !== "completada") return;
+    if (!confirm(`¿Cancelar el ticket #${v.folio} por ${dinero(v.totalCentavos)}? El inventario regresará y la venta quedará marcada como cancelada.`)) return;
+    for (const l of v.lineas) { const p = producto(l.productoId); if (p) p.existencia += l.cantidad; }
+    v.estado = "cancelada"; guardar(); renderTodo();
+  }
+  function esperadoEfectivo() { return completadasHoy().filter((v) => v.metodo === "efectivo").reduce((s, v) => s + v.totalCentavos, 0); }
+  function actualizarDiferenciaCorte() {
+    const contado = parsePesos($("corte-contado").value);
+    const dif = contado === null ? 0 : contado - esperadoEfectivo();
+    $("corte-diferencia").textContent = dinero(dif);
+    $("corte-diferencia").style.color = dif === 0 ? "var(--ok)" : "var(--danger)";
+  }
+  function descargar(nombre, texto) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([texto], { type: "application/json" }));
+    a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function exportarRespaldo(prefijo = "invera-caja-respaldo") {
+    descargar(`${prefijo}-${hoyClave()}.json`, JSON.stringify({ app: "Invera Caja", exportado: new Date().toISOString(), estado }, null, 2));
+  }
+  function renderAjustes() { $("ajuste-negocio").value = estado.negocio; $("ajuste-mensaje").value = estado.mensajeTicket; }
+  function renderTodo() { renderProductosCobro(); renderCarrito(); renderProductos(); renderVentas(); renderAjustes(); }
+
+  document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-active", t === tab));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("is-active", p.id === "panel-" + tab.dataset.tab));
+  }));
+  $("buscar-producto").addEventListener("input", renderProductosCobro);
+  document.querySelectorAll('input[name="metodo"]').forEach((r) => r.addEventListener("change", actualizarCambio));
+  $("recibido").addEventListener("input", actualizarCambio);
+  $("confirmar-venta").addEventListener("click", confirmarVenta);
+  $("vaciar-carrito").addEventListener("click", () => { carrito.clear(); renderCarrito(); });
+  $("cerrar-ticket").addEventListener("click", () => { $("ticket-modal").hidden = true; });
+  $("imprimir-ticket").addEventListener("click", () => window.print());
+  $("compartir-ticket").addEventListener("click", async () => {
+    if (!ventaTicket) return;
+    const texto = textoTicket(ventaTicket);
+    if (navigator.share) { try { await navigator.share({ title: "Ticket Invera Caja", text: texto }); } catch (_) {} }
+    else { await navigator.clipboard.writeText(texto); alert("Ticket copiado para compartir."); }
+  });
+  $("form-producto").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const precio = parsePesos($("producto-precio").value);
+    const costoTexto = $("producto-costo").value.trim();
+    const costo = costoTexto ? parsePesos(costoTexto) : null;
+    const existencia = Number($("producto-existencia").value), minimo = Number($("producto-minimo").value);
+    if (precio === null || precio <= 0) return alert("El precio debe ser mayor que cero.");
+    if (costoTexto && costo === null) return alert("El costo no es válido.");
+    if (!Number.isInteger(existencia) || !Number.isInteger(minimo) || minimo < 0) return alert("Existencia y mínimo deben ser números enteros; el mínimo no puede ser negativo.");
+    const id = $("producto-id").value;
+    const datos = { nombre: $("producto-nombre").value.trim(), codigo: $("producto-codigo").value.trim(), precioCentavos: precio, costoCentavos: costo, existencia, minimo };
+    if (!datos.nombre) return alert("El producto necesita nombre.");
+    if (id) Object.assign(producto(id), datos);
+    else estado.productos.push({ id: "producto-" + Date.now(), activo: true, ...datos });
+    guardar(); limpiarFormProducto(); renderTodo();
+  });
+  $("cancelar-edicion").addEventListener("click", limpiarFormProducto);
+  $("borrar-ejemplos").addEventListener("click", () => {
+    if (!confirm("¿Borrar los productos de ejemplo? Tus productos propios no se tocan.")) return;
+    estado.productos = estado.productos.filter((p) => !p.id.startsWith("ejemplo-"));
+    for (const id of [...carrito.keys()]) if (!producto(id)) carrito.delete(id);
+    guardar(); renderTodo();
+  });
+  $("corte-contado").addEventListener("input", actualizarDiferenciaCorte);
+  $("form-corte").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const contado = parsePesos($("corte-contado").value);
+    if (contado === null) return alert("Escribe el efectivo contado.");
+    const esperado = esperadoEfectivo();
+    estado.cortes.push({ id: "corte-" + Date.now(), fecha: new Date().toISOString(), esperadoCentavos: esperado, contadoCentavos: contado, diferenciaCentavos: contado - esperado, nota: $("corte-nota").value.trim() });
+    guardar(); $("form-corte").reset(); renderVentas(); alert("Corte guardado. La caja ha hablado.");
+  });
+  $("form-ajustes").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    estado.negocio = $("ajuste-negocio").value.trim() || "Mi tienda";
+    estado.mensajeTicket = $("ajuste-mensaje").value.trim();
+    guardar(); renderAjustes(); alert("Ajustes guardados.");
+  });
+  $("exportar").addEventListener("click", () => { exportarRespaldo(); $("respaldo-estado").textContent = "Respaldo exportado. Guárdalo en un lugar seguro."; });
+  $("importar").addEventListener("change", async (ev) => {
+    const archivo = ev.target.files[0]; ev.target.value = "";
+    if (!archivo) return;
+    try {
+      const datos = JSON.parse(await archivo.text());
+      const nuevo = datos && datos.estado ? datos.estado : datos;
+      const error = validarEstado(nuevo);
+      if (error) { $("respaldo-estado").textContent = "Importación rechazada: " + error + " Tus datos no cambiaron."; return; }
+      const resumen = `Se importarán ${nuevo.productos.length} producto(s), ${nuevo.ventas.length} venta(s) y ${nuevo.cortes.length} corte(s) de “${nuevo.negocio}”. Antes se descargará un respaldo de tus datos actuales. ¿Continuar?`;
+      if (!confirm(resumen)) return;
+      exportarRespaldo("invera-caja-antes-de-importar");
+      estado = nuevo; carrito.clear(); guardar(); renderTodo();
+      $("respaldo-estado").textContent = "Respaldo importado correctamente.";
+    } catch (_) { $("respaldo-estado").textContent = "Importación rechazada: el archivo no es un respaldo válido. Tus datos no cambiaron."; }
+  });
+
+  guardar(); renderTodo();
+}
