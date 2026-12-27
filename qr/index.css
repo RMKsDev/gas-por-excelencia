@@ -306,3 +306,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; box-shadow
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
 }
+.tarjeta-negocio{width:min(340px,100%);margin:0 auto 18px;padding:26px 22px;border-radius:24px;text-align:center;color:#fff;background:linear-gradient(160deg,#06204a,#04142e 70%);border:1px solid rgba(212,175,55,.55);box-shadow:14px 18px 40px rgba(0,0,0,.35)}
+.tn-iniciales{width:72px;height:72px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;font-size:1.6rem;font-weight:900;color:#d4af37;border:1px solid rgba(212,175,55,.7);background:rgba(255,255,255,.06)}
+.tarjeta-negocio h2{margin:0;font-size:1.5rem}
+.tn-giro{margin:4px 0 10px;color:#d4af37;font-weight:700}
+.tn-dato{margin:2px 0;color:rgba(255,255,255,.78);font-size:.92rem}
+.tn-enlaces{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.tn-enlaces a{padding:9px 14px;border-radius:999px;background:#fff;color:#06204a;font-weight:800;text-decoration:none;font-size:.88rem}

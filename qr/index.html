@@ -1,159 +1,78 @@
 <!doctype html>
 <html lang="es">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="description" content="Genera una tarjeta de contacto vCard con código QR, directamente en tu navegador." />
-        <meta name="theme-color" content="#03142f" />
-        <link rel="stylesheet" href="index.css" />
-        <title>Generador de vCard QR | Invera Infinity</title>
-        <script
-            type="text/javascript"
-            src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"
-        ></script>
-    </head>
-    <body>
-        <div class="app-container">
-            <!-- COLUMNA IZQUIERDA: FORMULARIO -->
-            <div class="panel-formulario">
-                <a class="volver" href="../invera-infinity/proyectos/">← Volver a proyectos</a>
-                <p class="marca"><span class="marca-simbolo" aria-hidden="true">∞</span> INVERA <span>INFINITY</span></p>
-                <h1>Generador de Tarjeta QR</h1>
-                <p class="subtitulo">
-                    Llena solo los campos que quieras mostrar.
-                </p>
-
-                <label
-                    >Nombre completo *
-                    <input
-                        type="text"
-                        id="campo-nombre"
-                        placeholder="Ej. Luis López"
-                    />
-                </label>
-
-                <label
-                    >Título profesional
-                    <input
-                        type="text"
-                        id="campo-titulo"
-                        placeholder="Ej. Psicólogo(a)"
-                    />
-                </label>
-
-                <label
-                    >Correo electrónico
-                    <input
-                        type="email"
-                        id="campo-email"
-                        placeholder="ejemplo@gmail.com"
-                    />
-                </label>
-
-                <!-- TELÉFONOS DINÁMICOS -->
-                <div class="grupo-telefonos">
-                    <span class="etiqueta-grupo">Teléfonos</span>
-                    <div id="lista-telefonos">
-                        <!-- Los inputs de teléfono se generan aquí con JS -->
-                    </div>
-                    <button
-                        type="button"
-                        id="btn-add-tel"
-                        class="btn-secundario"
-                    >
-                        + Agregar teléfono
-                    </button>
-                </div>
-
-                <label
-                    >WhatsApp
-                    <input
-                        type="tel"
-                        id="campo-whatsapp"
-                        placeholder="+52 55 1234 5678"
-                    />
-                </label>
-
-                <label
-                    >Telegram
-                    <input
-                        type="text"
-                        id="campo-telegram"
-                        placeholder="@usuario"
-                    />
-                </label>
-
-                <label
-                    >Sitio web
-                    <input
-                        type="url"
-                        id="campo-url"
-                        placeholder="https://ejemplo.com"
-                    />
-                </label>
-
-                <label
-                    >Ubicación / Dirección
-                    <input
-                        type="text"
-                        id="campo-ubicacion"
-                        placeholder="Ej. Ciudad, País"
-                    />
-                </label>
-
-                <label
-                    >Cumpleaños
-                    <input type="date" id="campo-cumple" />
-                </label>
-
-                <label
-                    >Nota libre
-                    <input
-                        type="text"
-                        id="campo-nota"
-                        placeholder="Ej. Horario de atención: lunes a viernes"
-                    />
-                </label>
-
-                <hr />
-
-                <label
-                    >Estilo del QR
-                    <select id="campo-estilo">
-                        <option value="rounded">Redondeado</option>
-                        <option value="square">Cuadrado (clásico)</option>
-                        <option value="dots">Puntos</option>
-                        <option value="classy-rounded">
-                            Elegante redondeado
-                        </option>
-                    </select>
-                </label>
-
-                <label
-                    >Color del QR
-                    <input type="color" id="campo-color" value="#06204a" />
-                </label>
-
-                <label
-                    >Color de fondo
-                    <input type="color" id="campo-fondo" value="#ffffff" />
-                </label>
-            </div>
-
-            <!-- COLUMNA DERECHA: VISTA PREVIA -->
-            <div class="panel-preview">
-                <p class="preview-etiqueta">Vista previa</p>
-                <div id="qrcode"></div>
-                <p id="mensaje" class="mensaje" role="alert" aria-live="polite"></p>
-                <button id="download-btn" class="btn-download">
-                    Descargar QR (PNG)
-                </button>
-                <button id="download-vcf-btn" class="btn-secundario">
-                    Descargar contacto (.vcf)
-                </button>
-            </div>
-        </div>
-
-        <script src="index.js"></script>
-    </body>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Invera Card: la tarjeta digital de tu negocio en un QR, directamente en tu navegador." />
+<meta name="theme-color" content="#03142f" />
+<link rel="stylesheet" href="index.css" />
+<title>Invera Card | Invera Infinity</title>
+<script src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+</head>
+<body>
+<div class="app-container">
+  <div class="panel-formulario">
+    <a class="volver" href="../invera-infinity/proyectos/">← Volver a proyectos</a>
+    <p class="marca"><span class="marca-simbolo" aria-hidden="true">∞</span> INVERA <span>INFINITY</span></p>
+    <h1>Invera Card</h1>
+    <p class="subtitulo">Tu negocio en un QR. Llena solo los campos que quieras mostrar.</p>
+    <label>Nombre del negocio *
+      <input type="text" id="campo-negocio" placeholder="Ej. Tienda La Esquina" />
+    </label>
+    <label>Giro
+      <input type="text" id="campo-giro" placeholder="Ej. Abarrotes y papelería" />
+    </label>
+    <label>WhatsApp
+      <input type="tel" id="campo-whatsapp" placeholder="+52 55 1234 5678" />
+    </label>
+    <label>Teléfono
+      <input type="tel" id="campo-telefono" placeholder="+52 55 8765 4321" />
+    </label>
+    <label>Correo electrónico
+      <input type="email" id="campo-email" placeholder="negocio@ejemplo.com" />
+    </label>
+    <label>Dirección
+      <input type="text" id="campo-direccion" placeholder="Ej. Calle Principal 123, Ciudad" />
+    </label>
+    <label>Horario
+      <input type="text" id="campo-horario" placeholder="Ej. Lun a Sáb, 8:00 a 20:00" />
+    </label>
+    <label>Sitio web o red social
+      <input type="url" id="campo-url" placeholder="https://ejemplo.com" />
+    </label>
+    <hr />
+    <label>Estilo del QR
+      <select id="campo-estilo">
+        <option value="rounded">Redondeado</option>
+        <option value="square">Cuadrado (clásico)</option>
+        <option value="dots">Puntos</option>
+        <option value="classy-rounded">Elegante redondeado</option>
+      </select>
+    </label>
+    <label>Color del QR
+      <input type="color" id="campo-color" value="#06204a" />
+    </label>
+    <label>Color de fondo
+      <input type="color" id="campo-fondo" value="#ffffff" />
+    </label>
+  </div>
+  <div class="panel-preview">
+    <p class="preview-etiqueta">Vista previa</p>
+    <article class="tarjeta-negocio" id="tarjetaNegocio">
+      <div class="tn-iniciales" id="tnIniciales">∞</div>
+      <h2 id="tnNombre">Tu negocio</h2>
+      <p class="tn-giro" id="tnGiro">Tu giro aquí</p>
+      <p class="tn-dato" id="tnHorario"></p>
+      <p class="tn-dato" id="tnDireccion"></p>
+      <div class="tn-enlaces" id="tnEnlaces"></div>
+    </article>
+    <div id="qrcode"></div>
+    <p id="mensaje" class="mensaje" role="alert" aria-live="polite"></p>
+    <button id="download-btn" class="btn-download">Descargar QR para mostrador (PNG)</button>
+    <button id="download-vcf-btn" class="btn-secundario">Descargar contacto (.vcf)</button>
+    <button id="download-card-btn" class="btn-secundario">Descargar tarjeta como imagen</button>
+  </div>
+</div>
+<script src="index.js"></script>
+</body>
 </html>
