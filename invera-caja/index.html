@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#03142f">
   <title>Invera Caja | Invera Infinity</title>
   <link rel="icon" href="logo-invera-caja.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="index.css?v=1.2">
+  <link rel="stylesheet" href="index.css?v=1.2.1">
 </head>
 <body>
   <header class="topbar">
@@ -149,7 +149,8 @@
     </div>
   </div>
 
-  <footer>© 2026 Invera Infinity · Invera Caja v1.2.1 de prueba</footer>
-  <script src="index.js?v=1.2"></script>
+  <footer>© <span id="anio-actual">2026</span> Invera Infinity · Invera Caja v1.2.1 de prueba</footer>
+  <script>document.getElementById('anio-actual').textContent = new Date().getFullYear();</script>
+  <script src="index.js?v=1.2.1"></script>
 </body>
 </html>

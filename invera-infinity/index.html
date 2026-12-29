@@ -99,13 +99,14 @@
       </div>
 
       <footer class="panel__footer">
-        <span>© 2026 Invera Infinity</span>
+        <span>© <span id="anio-actual">2026</span> Invera Infinity</span>
         <span class="panel__dot" aria-hidden="true"></span>
         <span>Infinitas posibilidades</span>
       </footer>
     </section>
   </main>
 
+  <script>document.getElementById('anio-actual').textContent = new Date().getFullYear();</script>
   <script src="app.js"></script>
 </body>
 </html>
