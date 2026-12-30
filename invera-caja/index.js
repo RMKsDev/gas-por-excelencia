@@ -339,6 +339,39 @@ if (typeof document !== "undefined") {
     const desc = v.descuentoCentavos || 0;
     return `${estado.negocio}\nTicket #${v.folio} · ${fecha}\n${lineas}\nSubtotal: ${dinero(sub)}${desc > 0 ? `\nDescuento: -${dinero(desc)}` : ""}\nTotal: ${dinero(v.totalCentavos)}\nPago: ${etiquetaPago(v)}${pagosDeVenta(v).efectivo > 0 ? `\nRecibido: ${dinero(v.recibidoCentavos)}\nCambio: ${dinero(v.cambioCentavos)}` : ""}${v.estado === "cancelada" ? "\nVENTA CANCELADA" : ""}\n${estado.mensajeTicket}`;
   }
+  // Ticket como imagen PNG para compartir (WhatsApp) o guardar.
+  function imagenTicket(v) {
+    const filas = [];
+    v.lineas.forEach((l) => filas.push([`${l.cantidad} × ${l.nombre}`, dinero(l.cantidad * l.precioCentavos)]));
+    filas.push(["Subtotal", dinero(v.subtotalCentavos !== undefined ? v.subtotalCentavos : v.totalCentavos)]);
+    if ((v.descuentoCentavos || 0) > 0) filas.push(["Descuento", "-" + dinero(v.descuentoCentavos)]);
+    filas.push(["Total", dinero(v.totalCentavos), true]);
+    Object.keys(METODOS).filter((m) => pagosDeVenta(v)[m] > 0).forEach((m) => filas.push([METODOS[m], dinero(pagosDeVenta(v)[m])]));
+    if (pagosDeVenta(v).efectivo > 0) { filas.push(["Recibido", dinero(v.recibidoCentavos)]); filas.push(["Cambio", dinero(v.cambioCentavos), true]); }
+    const c = document.createElement("canvas");
+    c.width = 640; c.height = 300 + filas.length * 42 + 90;
+    const x = c.getContext("2d");
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#111111"; x.textAlign = "center";
+    x.font = "bold 40px monospace"; x.fillText(estado.negocio.slice(0, 24), 320, 64);
+    x.font = "26px monospace";
+    x.fillText(`Ticket #${v.folio}`, 320, 108);
+    x.fillText(new Date(v.fecha).toLocaleString("es-MX"), 320, 144);
+    const linea = (y) => { x.save(); x.setLineDash([6, 6]); x.beginPath(); x.moveTo(36, y); x.lineTo(604, y); x.strokeStyle = "#888"; x.stroke(); x.restore(); };
+    linea(172);
+    let y = 216;
+    filas.forEach(([izq, der, fuerte]) => {
+      x.font = `${fuerte ? "bold " : ""}27px monospace`;
+      x.textAlign = "left"; x.fillText(String(izq).slice(0, 26), 40, y);
+      x.textAlign = "right"; x.fillText(der, 600, y);
+      y += 42;
+    });
+    linea(y - 24);
+    x.textAlign = "center"; x.font = "26px monospace";
+    if (v.estado === "cancelada") { x.fillStyle = "#b00020"; x.font = "bold 28px monospace"; x.fillText("VENTA CANCELADA", 320, y + 22); y += 42; x.fillStyle = "#111111"; x.font = "26px monospace"; }
+    x.fillText(estado.mensajeTicket.slice(0, 34), 320, y + 22);
+    return new Promise((resolve) => c.toBlob(resolve, "image/png"));
+  }
   function mostrarTicket(v) {
     ventaTicket = v;
     $("ticket").innerHTML = `<h2>${esc(estado.negocio)}</h2><p class="center">Ticket #${v.folio}<br>${esc(new Date(v.fecha).toLocaleString("es-MX"))}</p><hr>
@@ -445,9 +478,17 @@ if (typeof document !== "undefined") {
   $("descuento-valor").addEventListener("input", renderCarrito);
   $("cerrar-ticket").addEventListener("click", () => { $("ticket-modal").hidden = true; });
   $("imprimir-ticket").addEventListener("click", () => window.print());
-  $("compartir-ticket").addEventListener("click", () => {
+  $("compartir-ticket").addEventListener("click", async () => {
     if (!ventaTicket) return;
-    window.open("https://wa.me/?text=" + encodeURIComponent(textoTicket(ventaTicket)), "_blank", "noopener");
+    const blob = await imagenTicket(ventaTicket);
+    const archivo = new File([blob], `ticket-${ventaTicket.folio}.png`, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+      try { await navigator.share({ files: [archivo], title: `Ticket #${ventaTicket.folio}` }); return; } catch (_) { return; }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = archivo.name; a.click();
+    URL.revokeObjectURL(a.href);
+    aviso("Tu navegador no permite compartir la imagen directo: se descargó el ticket como PNG para que lo adjuntes en WhatsApp.");
   });
   $("form-producto").addEventListener("submit", (ev) => {
     ev.preventDefault();
