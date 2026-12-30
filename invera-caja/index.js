@@ -46,8 +46,8 @@ function validarEstado(e) {
     if (!p || typeof p.id !== "string" || !p.id || ids.has(p.id)) return "Producto con identificador inválido o repetido.";
     ids.add(p.id);
     if (typeof p.nombre !== "string" || !p.nombre.trim() || p.nombre.length > 80) return "Producto con nombre inválido.";
-    if (typeof p.codigo !== "string" || p.codigo.length > 40) return "Producto con código inválido.";
-    if (p.codigo.trim()) { const cod = p.codigo.trim().toLowerCase(); if (codigos.has(cod)) return "Hay productos con el mismo código."; codigos.add(cod); }
+    if (p.codigo !== undefined && (typeof p.codigo !== "string" || p.codigo.length > 40)) return "Producto con código inválido.";
+    if ((p.codigo || "").trim()) { const cod = p.codigo.trim().toLowerCase(); if (codigos.has(cod)) return "Hay productos con el mismo código."; codigos.add(cod); }
     if (!esEnteroEnRango(p.precioCentavos, 1, 100000000)) return "Producto con precio inválido.";
     if (!(p.costoCentavos === null || esEnteroEnRango(p.costoCentavos, 0, 100000000))) return "Producto con costo inválido.";
     if (!esEnteroEnRango(p.existencia, 0, 1000000)) return "Producto con existencia inválida.";
@@ -69,7 +69,12 @@ function validarEstado(e) {
       total += l.cantidad * l.precioCentavos;
       if (!Number.isSafeInteger(total)) return "Total de venta fuera de rango.";
     }
-    if (v.totalCentavos !== total) return "El total de una venta no coincide con sus líneas.";
+    if (v.subtotalCentavos !== undefined || v.descuentoCentavos !== undefined) {
+      if (!esEnteroEnRango(v.subtotalCentavos, 0, 1000000000) || v.subtotalCentavos !== total) return "El subtotal de una venta no coincide con sus líneas.";
+      if (!esEnteroEnRango(v.descuentoCentavos, 0, v.subtotalCentavos)) return "Descuento de venta inválido.";
+      if (v.totalCentavos !== v.subtotalCentavos - v.descuentoCentavos) return "El total de una venta no coincide con subtotal menos descuento.";
+    } else if (v.totalCentavos !== total) return "El total de una venta no coincide con sus líneas.";
+    total = v.totalCentavos;
     if (v.pagos !== undefined) {
       if (!v.pagos || typeof v.pagos !== "object" || Array.isArray(v.pagos)) return "Venta con pagos inválidos.";
       let sumaPagos = 0;
@@ -80,7 +85,8 @@ function validarEstado(e) {
       if (sumaPagos !== total) return "Los pagos de una venta no suman el total.";
       const usados = Object.keys(METODOS).filter((m) => v.pagos[m] > 0);
       const metodoEsperado = usados.length === 1 ? usados[0] : "mixto";
-      if (v.metodo !== metodoEsperado) return "El método de una venta no coincide con sus pagos.";
+      if (total === 0 && usados.length === 0 && v.metodo === "mixto") { /* descuento del 100%: sin pago */ }
+      else if (v.metodo !== metodoEsperado) return "El método de una venta no coincide con sus pagos.";
       if (v.pagos.efectivo > 0) {
         if (!esEnteroEnRango(v.recibidoCentavos, v.pagos.efectivo, 1000000000)) return "Efectivo recibido inválido.";
         if (v.cambioCentavos !== v.recibidoCentavos - v.pagos.efectivo) return "El cambio de una venta no coincide.";
@@ -122,6 +128,26 @@ function esperadoEfectivoDesde(ventas, cortes) {
     .reduce((suma, v) => suma + pagosDeVenta(v).efectivo, 0);
 }
 function totalLineas(lineas) { return lineas.reduce((s, l) => s + l.cantidad * l.precioCentavos, 0); }
+// tipo: "ninguno" | "porcentaje" (valor = porcentaje x100, ej. 10% -> 1000) | "fijo" (valor = centavos)
+function calcularDescuento(subtotalCentavos, tipo, valor) {
+  if (!Number.isInteger(subtotalCentavos) || subtotalCentavos < 0) return { error: "Subtotal inválido." };
+  if (tipo === "ninguno" || !valor) return { descuentoCentavos: 0, totalCentavos: subtotalCentavos };
+  if (!Number.isInteger(valor) || valor < 0) return { error: "El descuento no es válido." };
+  let descuento;
+  if (tipo === "porcentaje") {
+    if (valor > 10000) return { error: "El descuento no puede pasar del 100%." };
+    descuento = Math.round(subtotalCentavos * valor / 10000);
+  } else if (tipo === "fijo") {
+    descuento = valor;
+  } else return { error: "Tipo de descuento inválido." };
+  if (descuento > subtotalCentavos) return { error: "El descuento no puede ser mayor que el subtotal." };
+  return { descuentoCentavos: descuento, totalCentavos: subtotalCentavos - descuento };
+}
+function buscarPorCodigo(productos, codigo) {
+  const buscado = String(codigo || "").trim().toLowerCase();
+  if (!buscado) return null;
+  return productos.find((p) => (p.codigo || "").trim().toLowerCase() === buscado) || null;
+}
 function aplicarPago(total, capturado) {
   const electronico = capturado.transferencia + capturado.tarjeta;
   const sobraElectronico = Math.max(electronico - total, 0);
@@ -137,7 +163,7 @@ function aplicarPago(total, capturado) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { dinero, parsePesos, validarEstado, estadoInicial, totalLineas, pagosDeVenta, etiquetaPago, aplicarPago, esperadoEfectivoDesde };
+  module.exports = { dinero, parsePesos, validarEstado, estadoInicial, totalLineas, pagosDeVenta, etiquetaPago, aplicarPago, esperadoEfectivoDesde, calcularDescuento, buscarPorCodigo };
 }
 
 if (typeof document !== "undefined") {
@@ -187,7 +213,7 @@ if (typeof document !== "undefined") {
 
   function renderProductosCobro() {
     const q = $("buscar-producto").value.trim().toLowerCase();
-    const lista = estado.productos.filter((p) => p.activo && (!q || p.nombre.toLowerCase().includes(q) || p.codigo.toLowerCase().includes(q)));
+    const lista = estado.productos.filter((p) => p.activo && (!q || p.nombre.toLowerCase().includes(q) || (p.codigo || "").toLowerCase().includes(q)));
     $("rejilla-productos").innerHTML = lista.length ? lista.map((p) => {
       const enCarritoCant = enCarrito(p.id);
       const sinExistencia = p.existencia <= 0;
@@ -207,6 +233,16 @@ if (typeof document !== "undefined") {
     const item = carrito.get(id) || { cantidad: 0, precioCentavos: p.precioCentavos, nombre: p.nombre };
     item.cantidad = actual + 1; carrito.set(id, item); renderProductosCobro(); renderCarrito();
   }
+  function descuentoActual() {
+    const subtotal = totalLineas(lineasCarrito());
+    const tipo = $("descuento-tipo").value;
+    const texto = $("descuento-valor").value.trim();
+    if (tipo === "ninguno" || !texto) return { subtotalCentavos: subtotal, descuentoCentavos: 0, totalCentavos: subtotal };
+    const valor = parsePesos(texto);
+    if (valor === null) return { subtotalCentavos: subtotal, error: "El descuento no es válido." };
+    const r = calcularDescuento(subtotal, tipo, valor);
+    return { subtotalCentavos: subtotal, ...r };
+  }
   function renderCarrito() {
     const lineas = lineasCarrito();
     $("carrito-lineas").innerHTML = lineas.length ? lineas.map((l) => `
@@ -215,7 +251,10 @@ if (typeof document !== "undefined") {
       <div><div class="qty"><button type="button" data-menos="${esc(l.productoId)}" aria-label="Quitar uno">−</button><strong>${l.cantidad}</strong><button type="button" data-mas="${esc(l.productoId)}" aria-label="Agregar uno">+</button></div>
       <div class="line-total">${dinero(l.cantidad * l.precioCentavos)}</div></div></div>`).join("")
       : '<p class="empty">Toca un producto para empezar el cobro.</p>';
-    $("carrito-total").textContent = dinero(totalLineas(lineas));
+    const d = descuentoActual();
+    $("carrito-subtotal").textContent = dinero(d.subtotalCentavos);
+    $("carrito-descuento").textContent = d.error ? "⚠️" : "-" + dinero(d.descuentoCentavos);
+    $("carrito-total").textContent = d.error ? "—" : dinero(d.totalCentavos);
     document.querySelectorAll("[data-mas]").forEach((b) => b.addEventListener("click", () => agregar(b.dataset.mas)));
     document.querySelectorAll("[data-menos]").forEach((b) => b.addEventListener("click", () => {
       const item = carrito.get(b.dataset.menos); const n = (item ? item.cantidad : 0) - 1;
@@ -234,11 +273,13 @@ if (typeof document !== "undefined") {
     return pagos;
   }
   function actualizarCambio() {
-    const total = totalLineas(lineasCarrito());
+    const d = descuentoActual();
+    const total = d.error ? 0 : d.totalCentavos;
     const capturado = pagosCapturados();
     const invalido = Object.values(capturado).some((v) => v === null);
     const r = invalido ? null : aplicarPago(total, capturado);
-    $("pago-estado").innerHTML = invalido ? 'Revisa los montos: <strong style="color:var(--danger)">hay un monto inválido</strong>'
+    $("pago-estado").innerHTML = d.error ? `<strong style="color:var(--danger)">${esc(d.error)}</strong>`
+      : invalido ? 'Revisa los montos: <strong style="color:var(--danger)">hay un monto inválido</strong>'
       : r.sobraElectronico > 0 ? `Transferencia/tarjeta se pasa por: <strong id="pago-falta" style="color:var(--danger)">${dinero(r.sobraElectronico)}</strong>`
       : r.falta > 0 ? `Falta por pagar: <strong id="pago-falta" style="color:var(--danger)">${dinero(r.falta)}</strong>`
       : total > 0 ? `Pago completo: <strong id="pago-falta" style="color:var(--ok)">cuadra exacto ✅</strong>${r.pagos.efectivo > 0 ? ` · se aplican ${dinero(r.pagos.efectivo)} en efectivo` : ""}`
@@ -254,7 +295,9 @@ if (typeof document !== "undefined") {
       if (!p || !p.activo) return alert(`“${l.nombre}” está inactivo y no se puede cobrar. Quítalo del carrito.`);
       if (l.cantidad > p.existencia) return alert(`Sin existencia suficiente de “${l.nombre}”. Sin existencia no se vende; revisa el inventario.`);
     }
-    const total = totalLineas(lineas);
+    const d = descuentoActual();
+    if (d.error) return alert(d.error);
+    const subtotal = d.subtotalCentavos, descuento = d.descuentoCentavos, total = d.totalCentavos;
     const capturado = pagosCapturados();
     if (Object.values(capturado).some((v) => v === null)) return alert("Hay un monto de pago inválido.");
     const r = aplicarPago(total, capturado);
@@ -262,22 +305,27 @@ if (typeof document !== "undefined") {
     if (r.falta > 0) return alert(`Faltan ${dinero(r.falta)} por pagar.`);
     const pagos = r.pagos, recibido = r.recibido, cambio = r.cambio;
     const usados = Object.keys(METODOS).filter((m) => pagos[m] > 0);
-    const venta = { id: "venta-" + Date.now() + "-" + estado.siguienteFolio, folio: estado.siguienteFolio++, fecha: new Date().toISOString(), lineas, totalCentavos: total, metodo: usados.length === 1 ? usados[0] : "mixto", pagos, recibidoCentavos: recibido, cambioCentavos: cambio, estado: "completada" };
+    const venta = { id: "venta-" + Date.now() + "-" + estado.siguienteFolio, folio: estado.siguienteFolio++, fecha: new Date().toISOString(), lineas, subtotalCentavos: subtotal, descuentoCentavos: descuento, totalCentavos: total, metodo: usados.length === 1 ? usados[0] : "mixto", pagos, recibidoCentavos: recibido, cambioCentavos: cambio, estado: "completada" };
     for (const l of lineas) { const p = producto(l.productoId); if (p) p.existencia -= l.cantidad; }
     estado.ventas.push(venta); guardar();
     carrito.clear(); for (const m of Object.keys(METODOS)) $("pago-" + m + "-monto").value = "";
+    $("descuento-tipo").value = "ninguno"; $("descuento-valor").value = "";
     renderTodo(); mostrarTicket(venta);
   }
 
   function textoTicket(v) {
     const fecha = new Date(v.fecha).toLocaleString("es-MX");
     const lineas = v.lineas.map((l) => `${l.cantidad} × ${l.nombre}  ${dinero(l.cantidad * l.precioCentavos)}`).join("\n");
-    return `${estado.negocio}\nTicket #${v.folio} · ${fecha}\n${lineas}\nTotal: ${dinero(v.totalCentavos)}\nPago: ${etiquetaPago(v)}${pagosDeVenta(v).efectivo > 0 ? `\nRecibido: ${dinero(v.recibidoCentavos)}\nCambio: ${dinero(v.cambioCentavos)}` : ""}${v.estado === "cancelada" ? "\nVENTA CANCELADA" : ""}\n${estado.mensajeTicket}`;
+    const sub = v.subtotalCentavos !== undefined ? v.subtotalCentavos : v.totalCentavos;
+    const desc = v.descuentoCentavos || 0;
+    return `${estado.negocio}\nTicket #${v.folio} · ${fecha}\n${lineas}\nSubtotal: ${dinero(sub)}${desc > 0 ? `\nDescuento: -${dinero(desc)}` : ""}\nTotal: ${dinero(v.totalCentavos)}\nPago: ${etiquetaPago(v)}${pagosDeVenta(v).efectivo > 0 ? `\nRecibido: ${dinero(v.recibidoCentavos)}\nCambio: ${dinero(v.cambioCentavos)}` : ""}${v.estado === "cancelada" ? "\nVENTA CANCELADA" : ""}\n${estado.mensajeTicket}`;
   }
   function mostrarTicket(v) {
     ventaTicket = v;
     $("ticket").innerHTML = `<h2>${esc(estado.negocio)}</h2><p class="center">Ticket #${v.folio}<br>${esc(new Date(v.fecha).toLocaleString("es-MX"))}</p><hr>
       ${v.lineas.map((l) => `<div class="ticket-row"><span>${l.cantidad} × ${esc(l.nombre)}</span><strong>${dinero(l.cantidad * l.precioCentavos)}</strong></div>`).join("")}<hr>
+      <div class="ticket-row"><span>Subtotal</span><span>${dinero(v.subtotalCentavos !== undefined ? v.subtotalCentavos : v.totalCentavos)}</span></div>
+      ${(v.descuentoCentavos || 0) > 0 ? `<div class="ticket-row"><span>Descuento</span><span>-${dinero(v.descuentoCentavos)}</span></div>` : ""}
       <div class="ticket-row"><span>Total</span><strong>${dinero(v.totalCentavos)}</strong></div>
       ${Object.keys(METODOS).filter((m) => pagosDeVenta(v)[m] > 0).map((m) => `<div class="ticket-row"><span>${METODOS[m]}</span><span>${dinero(pagosDeVenta(v)[m])}</span></div>`).join("")}
       ${pagosDeVenta(v).efectivo > 0 ? `<div class="ticket-row"><span>Recibido</span><span>${dinero(v.recibidoCentavos)}</span></div><div class="ticket-row"><span>Cambio</span><strong>${dinero(v.cambioCentavos)}</strong></div>` : ""}
@@ -302,7 +350,7 @@ if (typeof document !== "undefined") {
   }
   function editarProducto(id) {
     const p = producto(id); if (!p) return;
-    $("producto-id").value = p.id; $("producto-nombre").value = p.nombre; $("producto-codigo").value = p.codigo;
+    $("producto-id").value = p.id; $("producto-nombre").value = p.nombre; $("producto-codigo").value = p.codigo || "";
     $("producto-precio").value = (p.precioCentavos / 100).toFixed(2);
     $("producto-costo").value = p.costoCentavos === null ? "" : (p.costoCentavos / 100).toFixed(2);
     $("producto-existencia").value = p.existencia; $("producto-minimo").value = p.minimo;
@@ -323,7 +371,7 @@ if (typeof document !== "undefined") {
     }).join("");
     $("lista-ventas").innerHTML = hoy.length ? [...hoy].reverse().map((v) => `
       <div class="item"><div><strong>Ticket #${v.folio} · ${dinero(v.totalCentavos)}</strong> ${v.estado === "cancelada" ? '<span class="pill cancel">Cancelada</span>' : ""}
-      <small>${esc(new Date(v.fecha).toLocaleTimeString("es-MX"))} · ${esc(etiquetaPago(v))} · ${v.lineas.reduce((s, l) => s + l.cantidad, 0)} producto(s)</small></div>
+      <small>${esc(new Date(v.fecha).toLocaleTimeString("es-MX"))} · ${esc(etiquetaPago(v))}${(v.descuentoCentavos || 0) > 0 ? " · Descuento -" + dinero(v.descuentoCentavos) : ""} · ${v.lineas.reduce((s, l) => s + l.cantidad, 0)} producto(s)</small></div>
       <div class="item-actions"><button type="button" class="small-btn" data-ticket="${esc(v.id)}">Ticket</button>
       ${v.estado === "completada" ? `<button type="button" class="small-btn danger" data-cancelar="${esc(v.id)}">Cancelar</button>` : ""}</div></div>`).join("")
       : '<p class="empty">Aún no hay ventas hoy. La caja espera su primera misión.</p>';
@@ -368,19 +416,19 @@ if (typeof document !== "undefined") {
   $("buscar-producto").addEventListener("input", renderProductosCobro);
   for (const m of Object.keys(METODOS)) $("pago-" + m + "-monto").addEventListener("input", actualizarCambio);
   document.querySelectorAll("[data-todo]").forEach((b) => b.addEventListener("click", () => {
-    const total = totalLineas(lineasCarrito());
+    const d = descuentoActual(); const total = d.error ? 0 : d.totalCentavos;
     for (const m of Object.keys(METODOS)) $("pago-" + m + "-monto").value = m === b.dataset.todo && total > 0 ? (total / 100).toFixed(2) : "";
     actualizarCambio();
   }));
   $("confirmar-venta").addEventListener("click", confirmarVenta);
-  $("vaciar-carrito").addEventListener("click", () => { carrito.clear(); renderProductosCobro(); renderCarrito(); });
+  $("vaciar-carrito").addEventListener("click", () => { carrito.clear(); $("descuento-tipo").value = "ninguno"; $("descuento-valor").value = ""; renderProductosCobro(); renderCarrito(); });
+  $("descuento-tipo").addEventListener("change", renderCarrito);
+  $("descuento-valor").addEventListener("input", renderCarrito);
   $("cerrar-ticket").addEventListener("click", () => { $("ticket-modal").hidden = true; });
   $("imprimir-ticket").addEventListener("click", () => window.print());
-  $("compartir-ticket").addEventListener("click", async () => {
+  $("compartir-ticket").addEventListener("click", () => {
     if (!ventaTicket) return;
-    const texto = textoTicket(ventaTicket);
-    if (navigator.share) { try { await navigator.share({ title: "Ticket Invera Caja", text: texto }); } catch (_) {} }
-    else { await navigator.clipboard.writeText(texto); alert("Ticket copiado para compartir."); }
+    window.open("https://wa.me/?text=" + encodeURIComponent(textoTicket(ventaTicket)), "_blank", "noopener");
   });
   $("form-producto").addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -395,7 +443,7 @@ if (typeof document !== "undefined") {
     if (!Number.isInteger(existencia) || existencia < 0 || !Number.isInteger(minimo) || minimo < 0) return alert("Existencia y mínimo deben ser números enteros y no pueden ser negativos.");
     if (existencia > 1000000 || minimo > 1000000) return alert("Existencia y mínimo no pueden pasar de 1,000,000.");
     const codigoNuevo = $("producto-codigo").value.trim().toLowerCase();
-    if (codigoNuevo && estado.productos.some((p) => p.id !== $("producto-id").value && p.codigo.trim().toLowerCase() === codigoNuevo)) return alert("Ya hay otro producto con ese código. El código debe ser único.");
+    if (codigoNuevo && estado.productos.some((p) => p.id !== $("producto-id").value && (p.codigo || "").trim().toLowerCase() === codigoNuevo)) return alert("Ya hay otro producto con ese código. El código debe ser único.");
     const id = $("producto-id").value;
     const datos = { nombre: $("producto-nombre").value.trim(), codigo: $("producto-codigo").value.trim(), precioCentavos: precio, costoCentavos: costo, existencia, minimo };
     if (!datos.nombre) return alert("El producto necesita nombre.");
@@ -444,6 +492,73 @@ if (typeof document !== "undefined") {
       estado = nuevo; carrito.clear(); guardar(); renderTodo();
       $("respaldo-estado").textContent = "Respaldo importado correctamente.";
     } catch (_) { $("respaldo-estado").textContent = "Importación rechazada: el archivo no es un respaldo válido. Tus datos no cambiaron."; }
+  });
+
+  // --- Código de barras: manual, lector USB (Enter) y cámara (BarcodeDetector) ---
+  let codigoNoEncontrado = "";
+  function procesarCodigo(codigo) {
+    const limpio = String(codigo || "").trim();
+    if (!limpio) return;
+    const encontrado = buscarPorCodigo(estado.productos, limpio);
+    if (!encontrado) {
+      codigoNoEncontrado = limpio;
+      $("codigo-aviso").textContent = `Código ${limpio} no encontrado. Puedes dar de alta el producto con ese código.`;
+      $("alta-desde-codigo").hidden = false;
+      return;
+    }
+    codigoNoEncontrado = "";
+    $("alta-desde-codigo").hidden = true;
+    if (!encontrado.activo) { $("codigo-aviso").textContent = `“${encontrado.nombre}” está inactivo y no se puede cobrar.`; return; }
+    $("codigo-aviso").textContent = `Agregado: ${encontrado.nombre}`;
+    agregar(encontrado.id);
+  }
+  $("codigo-barras").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") { ev.preventDefault(); procesarCodigo($("codigo-barras").value); $("codigo-barras").value = ""; }
+  });
+  $("alta-desde-codigo").addEventListener("click", () => {
+    limpiarFormProducto();
+    $("producto-codigo").value = codigoNoEncontrado;
+    document.querySelector('[data-tab="productos"]').click();
+    $("producto-nombre").focus();
+  });
+  let streamEscaner = null, escaneando = false;
+  function detenerEscaner() {
+    escaneando = false;
+    if (streamEscaner) { streamEscaner.getTracks().forEach((t) => t.stop()); streamEscaner = null; }
+    $("escaner-video").srcObject = null;
+    $("escaner-modal").hidden = true;
+  }
+  $("cerrar-escaner").addEventListener("click", detenerEscaner);
+  $("escanear").addEventListener("click", async () => {
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $("codigo-aviso").textContent = "Este navegador no soporta escaneo con cámara. Escribe el código o usa un lector USB y presiona Enter.";
+      $("codigo-barras").focus();
+      return;
+    }
+    try {
+      const detector = new BarcodeDetector();
+      streamEscaner = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      $("escaner-modal").hidden = false;
+      $("escaner-estado").textContent = "Apunta la cámara al código de barras…";
+      const video = $("escaner-video");
+      video.srcObject = streamEscaner;
+      await video.play();
+      escaneando = true;
+      while (escaneando) {
+        const codigos = await detector.detect(video).catch(() => []);
+        if (codigos.length && codigos[0].rawValue) {
+          const valor = codigos[0].rawValue;
+          detenerEscaner();
+          procesarCodigo(valor);
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    } catch (_) {
+      detenerEscaner();
+      $("codigo-aviso").textContent = "No se pudo abrir la cámara (permiso denegado o sin cámara). Escribe el código o usa un lector USB.";
+      $("codigo-barras").focus();
+    }
   });
 
   renderTodo();
