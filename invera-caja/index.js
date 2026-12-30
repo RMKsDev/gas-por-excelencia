@@ -141,7 +141,12 @@ function calcularDescuento(subtotalCentavos, tipo, valor) {
     descuento = valor;
   } else return { error: "Tipo de descuento inválido." };
   if (descuento > subtotalCentavos) return { error: "El descuento no puede ser mayor que el subtotal." };
-  return { descuentoCentavos: descuento, totalCentavos: subtotalCentavos - descuento };
+  // Redondeo del total con descuento: al peso más cercano, pero los
+  // múltiplos de $0.50 se quedan como están (13.49→13, 13.50→13.50, 13.51→14).
+  let total = subtotalCentavos - descuento;
+  if (total % 100 !== 50) total = Math.round(total / 100) * 100;
+  if (total < 0) total = 0;
+  return { descuentoCentavos: subtotalCentavos - total, totalCentavos: total };
 }
 function buscarPorCodigo(productos, codigo) {
   const buscado = String(codigo || "").trim().toLowerCase();
