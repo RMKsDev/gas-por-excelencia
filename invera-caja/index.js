@@ -193,18 +193,37 @@ if (typeof document !== "undefined") {
   function guardar() {
     const actual = localStorage.getItem(CLAVE);
     if (actual !== ultimaCadena) {
-      alert("Otra pestaña guardó datos más nuevos de Invera Caja. Para no pisarlos, esta pestaña se recargará.");
-      location.reload(); return;
+      aviso("Otra pestaña guardó datos más nuevos de Invera Caja. Para no pisarlos, esta pestaña se recargará.").then(() => location.reload());
+      return;
     }
     ultimaCadena = JSON.stringify(estado);
     localStorage.setItem(CLAVE, ultimaCadena);
   }
   window.addEventListener("storage", (ev) => {
     if (ev.key === CLAVE && ev.newValue !== ultimaCadena) {
-      alert("Otra pestaña actualizó Invera Caja. Esta pestaña se recargará para trabajar con los datos nuevos.");
-      location.reload();
+      aviso("Otra pestaña actualizó Invera Caja. Esta pestaña se recargará para trabajar con los datos nuevos.").then(() => location.reload());
     }
   });
+  // Avisos con estilo Invera Infinity, en vez del alert/confirm del navegador.
+  let resolverAviso = null;
+  function mostrarAviso(texto, esConfirmacion) {
+    return new Promise((resolve) => {
+      resolverAviso = resolve;
+      $("aviso-texto").textContent = texto;
+      $("aviso-cancelar").hidden = !esConfirmacion;
+      $("aviso-aceptar").textContent = esConfirmacion ? "Sí, continuar" : "Aceptar";
+      $("aviso-modal").hidden = false;
+      $("aviso-aceptar").focus();
+    });
+  }
+  const aviso = (texto) => mostrarAviso(texto, false);
+  const confirmar = (texto) => mostrarAviso(texto, true);
+  function cerrarAviso(valor) {
+    $("aviso-modal").hidden = true;
+    if (resolverAviso) { resolverAviso(valor); resolverAviso = null; }
+  }
+  $("aviso-aceptar").addEventListener("click", () => cerrarAviso(true));
+  $("aviso-cancelar").addEventListener("click", () => cerrarAviso(false));
   function producto(id) { return estado.productos.find((p) => p.id === id); }
   function lineasCarrito() {
     return [...carrito.entries()].map(([id, item]) => ({ productoId: id, nombre: item.nombre, cantidad: item.cantidad, precioCentavos: item.precioCentavos }));
@@ -227,9 +246,9 @@ if (typeof document !== "undefined") {
     document.querySelectorAll("[data-agregar]").forEach((b) => b.addEventListener("click", () => agregar(b.dataset.agregar)));
   }
   function agregar(id) {
-    const p = producto(id); if (!p || !p.activo) return alert("Ese producto está inactivo y no se puede cobrar.");
+    const p = producto(id); if (!p || !p.activo) return aviso("Ese producto está inactivo y no se puede cobrar.");
     const actual = enCarrito(id);
-    if (actual + 1 > p.existencia) return alert(`No hay existencia suficiente de “${p.nombre}”: quedan ${Math.max(p.existencia, 0)} y ya llevas ${actual} en el carrito. Sin existencia no se vende.`);
+    if (actual + 1 > p.existencia) return aviso(`No hay existencia suficiente de “${p.nombre}”: quedan ${Math.max(p.existencia, 0)} y ya llevas ${actual} en el carrito. Sin existencia no se vende.`);
     const item = carrito.get(id) || { cantidad: 0, precioCentavos: p.precioCentavos, nombre: p.nombre };
     item.cantidad = actual + 1; carrito.set(id, item); renderProductosCobro(); renderCarrito();
   }
@@ -289,20 +308,20 @@ if (typeof document !== "undefined") {
   }
   function confirmarVenta() {
     const lineas = lineasCarrito();
-    if (!lineas.length) return alert("El carrito está vacío, héroe. Agrega al menos un producto.");
+    if (!lineas.length) return aviso("El carrito está vacío, héroe. Agrega al menos un producto.");
     for (const l of lineas) {
       const p = producto(l.productoId);
-      if (!p || !p.activo) return alert(`“${l.nombre}” está inactivo y no se puede cobrar. Quítalo del carrito.`);
-      if (l.cantidad > p.existencia) return alert(`Sin existencia suficiente de “${l.nombre}”. Sin existencia no se vende; revisa el inventario.`);
+      if (!p || !p.activo) return aviso(`“${l.nombre}” está inactivo y no se puede cobrar. Quítalo del carrito.`);
+      if (l.cantidad > p.existencia) return aviso(`Sin existencia suficiente de “${l.nombre}”. Sin existencia no se vende; revisa el inventario.`);
     }
     const d = descuentoActual();
-    if (d.error) return alert(d.error);
+    if (d.error) return aviso(d.error);
     const subtotal = d.subtotalCentavos, descuento = d.descuentoCentavos, total = d.totalCentavos;
     const capturado = pagosCapturados();
-    if (Object.values(capturado).some((v) => v === null)) return alert("Hay un monto de pago inválido.");
+    if (Object.values(capturado).some((v) => v === null)) return aviso("Hay un monto de pago inválido.");
     const r = aplicarPago(total, capturado);
-    if (r.sobraElectronico > 0) return alert(`Transferencia/tarjeta se pasa por ${dinero(r.sobraElectronico)}. Esos montos no dan cambio; ajústalos al total.`);
-    if (r.falta > 0) return alert(`Faltan ${dinero(r.falta)} por pagar.`);
+    if (r.sobraElectronico > 0) return aviso(`Transferencia/tarjeta se pasa por ${dinero(r.sobraElectronico)}. Esos montos no dan cambio; ajústalos al total.`);
+    if (r.falta > 0) return aviso(`Faltan ${dinero(r.falta)} por pagar.`);
     const pagos = r.pagos, recibido = r.recibido, cambio = r.cambio;
     const usados = Object.keys(METODOS).filter((m) => pagos[m] > 0);
     const venta = { id: "venta-" + Date.now() + "-" + estado.siguienteFolio, folio: estado.siguienteFolio++, fecha: new Date().toISOString(), lineas, subtotalCentavos: subtotal, descuentoCentavos: descuento, totalCentavos: total, metodo: usados.length === 1 ? usados[0] : "mixto", pagos, recibidoCentavos: recibido, cambioCentavos: cambio, estado: "completada" };
@@ -344,7 +363,7 @@ if (typeof document !== "undefined") {
     document.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => editarProducto(b.dataset.editar)));
     document.querySelectorAll("[data-activar]").forEach((b) => b.addEventListener("click", () => {
       const p = producto(b.dataset.activar); p.activo = !p.activo;
-      if (!p.activo && carrito.delete(p.id)) alert(`“${p.nombre}” se desactivó y se quitó del carrito.`);
+      if (!p.activo && carrito.delete(p.id)) aviso(`“${p.nombre}” se desactivó y se quitó del carrito.`);
       guardar(); renderTodo();
     }));
   }
@@ -383,11 +402,11 @@ if (typeof document !== "undefined") {
       : '<p class="empty">Sin cortes guardados.</p>';
     actualizarDiferenciaCorte();
   }
-  function cancelarVenta(id) {
+  async function cancelarVenta(id) {
     const v = estado.ventas.find((x) => x.id === id);
     if (!v || v.estado !== "completada") return;
     const yaCortada = estado.cortes.some((c) => new Date(c.fecha).getTime() >= new Date(v.fecha).getTime());
-    if (!confirm(`¿Cancelar el ticket #${v.folio} por ${dinero(v.totalCentavos)}? El inventario regresará y la venta quedará marcada como cancelada.${yaCortada ? " Ojo: esta venta ya entró en un corte guardado; ese corte no cambia y la diferencia se verá en el próximo conteo." : ""}`)) return;
+    if (!(await confirmar(`¿Cancelar el ticket #${v.folio} por ${dinero(v.totalCentavos)}? El inventario regresará y la venta quedará marcada como cancelada.${yaCortada ? " Ojo: esta venta ya entró en un corte guardado; ese corte no cambia y la diferencia se verá en el próximo conteo." : ""}`))) return;
     for (const l of v.lineas) { const p = producto(l.productoId); if (p) p.existencia += l.cantidad; }
     v.estado = "cancelada"; guardar(); renderTodo();
   }
@@ -436,24 +455,24 @@ if (typeof document !== "undefined") {
     const costoTexto = $("producto-costo").value.trim();
     const costo = costoTexto ? parsePesos(costoTexto) : null;
     const existencia = Number($("producto-existencia").value), minimo = Number($("producto-minimo").value);
-    if (precio === null || precio <= 0) return alert("El precio debe ser mayor que cero.");
-    if (precio > 100000000) return alert("El precio no puede pasar de $1,000,000.00 MXN.");
-    if (costoTexto && costo === null) return alert("El costo no es válido.");
-    if (costo !== null && costo > 100000000) return alert("El costo no puede pasar de $1,000,000.00 MXN.");
-    if (!Number.isInteger(existencia) || existencia < 0 || !Number.isInteger(minimo) || minimo < 0) return alert("Existencia y mínimo deben ser números enteros y no pueden ser negativos.");
-    if (existencia > 1000000 || minimo > 1000000) return alert("Existencia y mínimo no pueden pasar de 1,000,000.");
+    if (precio === null || precio <= 0) return aviso("El precio debe ser mayor que cero.");
+    if (precio > 100000000) return aviso("El precio no puede pasar de $1,000,000.00 MXN.");
+    if (costoTexto && costo === null) return aviso("El costo no es válido.");
+    if (costo !== null && costo > 100000000) return aviso("El costo no puede pasar de $1,000,000.00 MXN.");
+    if (!Number.isInteger(existencia) || existencia < 0 || !Number.isInteger(minimo) || minimo < 0) return aviso("Existencia y mínimo deben ser números enteros y no pueden ser negativos.");
+    if (existencia > 1000000 || minimo > 1000000) return aviso("Existencia y mínimo no pueden pasar de 1,000,000.");
     const codigoNuevo = $("producto-codigo").value.trim().toLowerCase();
-    if (codigoNuevo && estado.productos.some((p) => p.id !== $("producto-id").value && (p.codigo || "").trim().toLowerCase() === codigoNuevo)) return alert("Ya hay otro producto con ese código. El código debe ser único.");
+    if (codigoNuevo && estado.productos.some((p) => p.id !== $("producto-id").value && (p.codigo || "").trim().toLowerCase() === codigoNuevo)) return aviso("Ya hay otro producto con ese código. El código debe ser único.");
     const id = $("producto-id").value;
     const datos = { nombre: $("producto-nombre").value.trim(), codigo: $("producto-codigo").value.trim(), precioCentavos: precio, costoCentavos: costo, existencia, minimo };
-    if (!datos.nombre) return alert("El producto necesita nombre.");
+    if (!datos.nombre) return aviso("El producto necesita nombre.");
     if (id) Object.assign(producto(id), datos);
     else estado.productos.push({ id: "producto-" + Date.now(), activo: true, ...datos });
     guardar(); limpiarFormProducto(); renderTodo();
   });
   $("cancelar-edicion").addEventListener("click", limpiarFormProducto);
-  $("borrar-ejemplos").addEventListener("click", () => {
-    if (!confirm("¿Borrar los productos de ejemplo? Tus productos propios no se tocan.")) return;
+  $("borrar-ejemplos").addEventListener("click", async () => {
+    if (!(await confirmar("¿Borrar los productos de ejemplo? Tus productos propios no se tocan."))) return;
     estado.productos = estado.productos.filter((p) => !p.id.startsWith("ejemplo-"));
     for (const id of [...carrito.keys()]) if (!producto(id)) carrito.delete(id);
     guardar(); renderTodo();
@@ -462,20 +481,20 @@ if (typeof document !== "undefined") {
   $("form-corte").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const contado = parsePesos($("corte-contado").value);
-    if (contado === null) return alert("Escribe el efectivo contado.");
+    if (contado === null) return aviso("Escribe el efectivo contado.");
     const esperado = esperadoEfectivo();
     const ultimoCorte = estado.cortes.length ? Math.max(...estado.cortes.map((c) => new Date(c.fecha).getTime())) : 0;
     const delTramo = estado.ventas.filter((v) => new Date(v.fecha).getTime() > ultimoCorte);
     const folioDesde = delTramo.length ? Math.min(...delTramo.map((v) => v.folio)) : estado.siguienteFolio;
     const folioHasta = delTramo.length ? Math.max(...delTramo.map((v) => v.folio)) : estado.siguienteFolio - 1;
     estado.cortes.push({ id: "corte-" + Date.now(), fecha: new Date().toISOString(), esperadoCentavos: esperado, contadoCentavos: contado, diferenciaCentavos: contado - esperado, nota: $("corte-nota").value.trim(), folioDesde, folioHasta });
-    guardar(); $("form-corte").reset(); renderVentas(); alert("Corte guardado. La caja ha hablado.");
+    guardar(); $("form-corte").reset(); renderVentas(); aviso("Corte guardado. La caja ha hablado.");
   });
   $("form-ajustes").addEventListener("submit", (ev) => {
     ev.preventDefault();
     estado.negocio = $("ajuste-negocio").value.trim() || "Mi tienda";
     estado.mensajeTicket = $("ajuste-mensaje").value.trim();
-    guardar(); renderAjustes(); alert("Ajustes guardados.");
+    guardar(); renderAjustes(); aviso("Ajustes guardados.");
   });
   $("exportar").addEventListener("click", () => { exportarRespaldo(); $("respaldo-estado").textContent = "Respaldo exportado. Guárdalo en un lugar seguro."; });
   $("importar").addEventListener("change", async (ev) => {
@@ -487,7 +506,7 @@ if (typeof document !== "undefined") {
       const error = validarEstado(nuevo);
       if (error) { $("respaldo-estado").textContent = "Importación rechazada: " + error + " Tus datos no cambiaron."; return; }
       const resumen = `Se importarán ${nuevo.productos.length} producto(s), ${nuevo.ventas.length} venta(s) y ${nuevo.cortes.length} corte(s) de “${nuevo.negocio}”. Antes se descargará un respaldo de tus datos actuales. ¿Continuar?`;
-      if (!confirm(resumen)) return;
+      if (!(await confirmar(resumen))) return;
       exportarRespaldo("invera-caja-antes-de-importar");
       estado = nuevo; carrito.clear(); guardar(); renderTodo();
       $("respaldo-estado").textContent = "Respaldo importado correctamente.";
@@ -562,5 +581,5 @@ if (typeof document !== "undefined") {
   });
 
   renderTodo();
-  if (avisoDatosInvalidos) alert("Tus datos guardados no pasaron la validación, así que NO se borraron: quedaron respaldados en este navegador y la caja arrancó con productos de ejemplo. Exporta/importa un respaldo válido o avisa a Inveranity antes de seguir cobrando.");
+  if (avisoDatosInvalidos) aviso("Tus datos guardados no pasaron la validación, así que NO se borraron: quedaron respaldados en este navegador y la caja arrancó con productos de ejemplo. Exporta/importa un respaldo válido o avisa a Inveranity antes de seguir cobrando.");
 }
