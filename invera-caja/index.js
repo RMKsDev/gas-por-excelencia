@@ -145,6 +145,7 @@ function calcularDescuento(subtotalCentavos, tipo, valor) {
   // múltiplos de $0.50 se quedan como están (13.49→13, 13.50→13.50, 13.51→14).
   let total = subtotalCentavos - descuento;
   if (total % 100 !== 50) total = Math.round(total / 100) * 100;
+  if (total > subtotalCentavos) total = subtotalCentavos;
   if (total < 0) total = 0;
   return { descuentoCentavos: subtotalCentavos - total, totalCentavos: total };
 }
