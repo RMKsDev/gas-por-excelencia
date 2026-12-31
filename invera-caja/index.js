@@ -123,6 +123,13 @@ function estadoInicial() {
   };
 }
 function esperadoEfectivoDesde(ventas, cortes) {
+  // Por folios cuando el corte los trae; fecha solo para cortes viejos sin folios.
+  const conFolios = cortes.filter((c) => Number.isInteger(c.folioHasta));
+  if (conFolios.length) {
+    const ultimoFolio = Math.max(...conFolios.map((c) => c.folioHasta));
+    return ventas.filter((v) => v.estado === "completada" && v.folio > ultimoFolio)
+      .reduce((suma, v) => suma + pagosDeVenta(v).efectivo, 0);
+  }
   const ultimo = cortes.length ? Math.max(...cortes.map((c) => new Date(c.fecha).getTime())) : 0;
   return ventas.filter((v) => v.estado === "completada" && new Date(v.fecha).getTime() > ultimo)
     .reduce((suma, v) => suma + pagosDeVenta(v).efectivo, 0);
@@ -149,10 +156,15 @@ function calcularDescuento(subtotalCentavos, tipo, valor) {
   if (total < 0) total = 0;
   return { descuentoCentavos: subtotalCentavos - total, totalCentavos: total };
 }
+function normalizarCodigo(codigo) {
+  const limpio = String(codigo || "").trim().toLowerCase();
+  // Un solo campo: "001", "01" y "1" son el mismo código numérico.
+  return /^\d+$/.test(limpio) ? (limpio.replace(/^0+/, "") || "0") : limpio;
+}
 function buscarPorCodigo(productos, codigo) {
-  const buscado = String(codigo || "").trim().toLowerCase();
+  const buscado = normalizarCodigo(codigo);
   if (!buscado) return null;
-  return productos.find((p) => (p.codigo || "").trim().toLowerCase() === buscado) || null;
+  return productos.find((p) => normalizarCodigo(p.codigo) === buscado) || null;
 }
 function aplicarPago(total, capturado) {
   const electronico = capturado.transferencia + capturado.tarjeta;
@@ -164,12 +176,13 @@ function aplicarPago(total, capturado) {
     recibido: efectivoAplicado > 0 ? capturado.efectivo : null,
     cambio: efectivoAplicado > 0 ? capturado.efectivo - efectivoAplicado : null,
     falta: faltaAntesEfectivo - efectivoAplicado,
+    efectivoNoNecesario: faltaAntesEfectivo === 0 ? capturado.efectivo : 0,
     sobraElectronico
   };
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { dinero, parsePesos, validarEstado, estadoInicial, totalLineas, pagosDeVenta, etiquetaPago, aplicarPago, esperadoEfectivoDesde, calcularDescuento, buscarPorCodigo };
+  module.exports = { dinero, parsePesos, validarEstado, estadoInicial, totalLineas, pagosDeVenta, etiquetaPago, aplicarPago, esperadoEfectivoDesde, calcularDescuento, buscarPorCodigo, normalizarCodigo };
 }
 
 if (typeof document !== "undefined") {
@@ -197,13 +210,28 @@ if (typeof document !== "undefined") {
     return estadoInicial();
   }
   function guardar() {
-    const actual = localStorage.getItem(CLAVE);
-    if (actual !== ultimaCadena) {
-      aviso("Otra pestaña guardó datos más nuevos de Invera Caja. Para no pisarlos, esta pestaña se recargará.").then(() => location.reload());
-      return;
+    try {
+      const actual = localStorage.getItem(CLAVE);
+      if (actual !== ultimaCadena) {
+        aviso("Otra pestaña guardó datos más nuevos de Invera Caja. Para no pisarlos, esta pestaña se recargará.").then(() => location.reload());
+        return false;
+      }
+      const cadena = JSON.stringify(estado);
+      localStorage.setItem(CLAVE, cadena);
+      ultimaCadena = cadena;
+      return true;
+    } catch (_) {
+      aviso("No se pudo guardar en este navegador (almacenamiento lleno o bloqueado). No se registró el cambio; exporta un respaldo y libera espacio.");
+      return false;
     }
-    ultimaCadena = JSON.stringify(estado);
-    localStorage.setItem(CLAVE, ultimaCadena);
+  }
+  const fotoEstado = () => JSON.parse(JSON.stringify(estado));
+  // Guarda o revierte la mutación completa: la app nunca dice "guardado" si no guardó.
+  function guardarORevertir(antes) {
+    if (guardar()) return true;
+    estado = antes;
+    renderTodo();
+    return false;
   }
   window.addEventListener("storage", (ev) => {
     if (ev.key === CLAVE && ev.newValue !== ultimaCadena) {
@@ -212,15 +240,18 @@ if (typeof document !== "undefined") {
   });
   // Avisos con estilo Invera Infinity, en vez del alert/confirm del navegador.
   let resolverAviso = null;
+  let colaAvisos = Promise.resolve();
   function mostrarAviso(texto, esConfirmacion) {
-    return new Promise((resolve) => {
+    const turno = colaAvisos.then(() => new Promise((resolve) => {
       resolverAviso = resolve;
       $("aviso-texto").textContent = texto;
       $("aviso-cancelar").hidden = !esConfirmacion;
       $("aviso-aceptar").textContent = esConfirmacion ? "Sí, continuar" : "Aceptar";
       $("aviso-modal").hidden = false;
       $("aviso-aceptar").focus();
-    });
+    }));
+    colaAvisos = turno.catch(() => {});
+    return turno;
   }
   const aviso = (texto) => mostrarAviso(texto, false);
   const confirmar = (texto) => mostrarAviso(texto, true);
@@ -254,6 +285,7 @@ if (typeof document !== "undefined") {
   function agregar(id) {
     const p = producto(id); if (!p || !p.activo) return aviso("Ese producto está inactivo y no se puede cobrar.");
     const actual = enCarrito(id);
+    if (actual + 1 > 100000) return aviso("Una línea no puede pasar de 100,000 unidades.");
     if (actual + 1 > p.existencia) return aviso(`No hay existencia suficiente de “${p.nombre}”: quedan ${Math.max(p.existencia, 0)} y ya llevas ${actual} en el carrito. Sin existencia no se vende.`);
     const item = carrito.get(id) || { cantidad: 0, precioCentavos: p.precioCentavos, nombre: p.nombre };
     item.cantidad = actual + 1; carrito.set(id, item); renderProductosCobro(); renderCarrito();
@@ -306,10 +338,11 @@ if (typeof document !== "undefined") {
     $("pago-estado").innerHTML = d.error ? `<strong style="color:var(--danger)">${esc(d.error)}</strong>`
       : invalido ? 'Revisa los montos: <strong style="color:var(--danger)">hay un monto inválido</strong>'
       : r.sobraElectronico > 0 ? `Transferencia/tarjeta se pasa por: <strong id="pago-falta" style="color:var(--danger)">${dinero(r.sobraElectronico)}</strong>`
+      : r.efectivoNoNecesario > 0 ? `Ese efectivo no se necesita: <strong id="pago-falta" style="color:var(--danger)">devuelve ${dinero(r.efectivoNoNecesario)} completos</strong> y borra el campo de efectivo entregado`
       : r.falta > 0 ? `Falta por pagar: <strong id="pago-falta" style="color:var(--danger)">${dinero(r.falta)}</strong>`
       : total > 0 ? `Pago completo: <strong id="pago-falta" style="color:var(--ok)">cuadra exacto ✅</strong>${r.pagos.efectivo > 0 ? ` · se aplican ${dinero(r.pagos.efectivo)} en efectivo` : ""}`
       : 'Falta por pagar: <strong id="pago-falta">$0.00</strong>';
-    $("cambio").textContent = dinero(r && r.cambio ? r.cambio : 0);
+    $("cambio").textContent = dinero(r ? (r.cambio || r.efectivoNoNecesario || 0) : 0);
     $("cambio").style.color = "var(--ok)";
   }
   function confirmarVenta() {
@@ -325,14 +358,19 @@ if (typeof document !== "undefined") {
     const subtotal = d.subtotalCentavos, descuento = d.descuentoCentavos, total = d.totalCentavos;
     const capturado = pagosCapturados();
     if (Object.values(capturado).some((v) => v === null)) return aviso("Hay un monto de pago inválido.");
+    if (subtotal > 1000000000 || Object.values(capturado).some((v) => v > 1000000000)) return aviso("El monto pasa del tope que la caja puede registrar ($10,000,000.00 MXN). Divide la venta.");
+    if (estado.siguienteFolio > 100000000) return aviso("Se alcanzó el tope de folios de esta caja.");
     const r = aplicarPago(total, capturado);
+    if (r.efectivoNoNecesario > 0) return aviso(`El total ya está cubierto sin efectivo: devuelve los ${dinero(r.efectivoNoNecesario)} completos y borra el campo de efectivo entregado antes de confirmar.`);
     if (r.sobraElectronico > 0) return aviso(`Transferencia/tarjeta se pasa por ${dinero(r.sobraElectronico)}. Esos montos no dan cambio; ajústalos al total.`);
     if (r.falta > 0) return aviso(`Faltan ${dinero(r.falta)} por pagar.`);
     const pagos = r.pagos, recibido = r.recibido, cambio = r.cambio;
     const usados = Object.keys(METODOS).filter((m) => pagos[m] > 0);
     const venta = { id: "venta-" + Date.now() + "-" + estado.siguienteFolio, folio: estado.siguienteFolio++, fecha: new Date().toISOString(), lineas, subtotalCentavos: subtotal, descuentoCentavos: descuento, totalCentavos: total, metodo: usados.length === 1 ? usados[0] : "mixto", pagos, recibidoCentavos: recibido, cambioCentavos: cambio, estado: "completada" };
+    const antes = fotoEstado();
     for (const l of lineas) { const p = producto(l.productoId); if (p) p.existencia -= l.cantidad; }
-    estado.ventas.push(venta); guardar();
+    estado.ventas.push(venta);
+    if (!guardarORevertir(antes)) return;
     carrito.clear(); for (const m of Object.keys(METODOS)) $("pago-" + m + "-monto").value = "";
     $("descuento-tipo").value = "ninguno"; $("descuento-valor").value = "";
     renderTodo(); mostrarTicket(venta);
@@ -359,7 +397,13 @@ if (typeof document !== "undefined") {
     const x = c.getContext("2d");
     x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = "#111111"; x.textAlign = "center";
-    x.font = "bold 40px monospace"; x.fillText(estado.negocio.slice(0, 24), 320, 64);
+    const ajustar = (texto, maxAncho) => {
+      const chars = Array.from(String(texto));
+      if (x.measureText(texto).width <= maxAncho) return texto;
+      while (chars.length && x.measureText(chars.join("") + "…").width > maxAncho) chars.pop();
+      return chars.join("") + "…";
+    };
+    x.font = "bold 40px monospace"; x.fillText(ajustar(estado.negocio, 560), 320, 64);
     x.font = "26px monospace";
     x.fillText(`Ticket #${v.folio}`, 320, 108);
     x.fillText(new Date(v.fecha).toLocaleString("es-MX"), 320, 144);
@@ -368,14 +412,15 @@ if (typeof document !== "undefined") {
     let y = 216;
     filas.forEach(([izq, der, fuerte]) => {
       x.font = `${fuerte ? "bold " : ""}27px monospace`;
-      x.textAlign = "left"; x.fillText(String(izq).slice(0, 26), 40, y);
       x.textAlign = "right"; x.fillText(der, 600, y);
+      const anchoDer = x.measureText(der).width;
+      x.textAlign = "left"; x.fillText(ajustar(izq, 600 - 40 - anchoDer - 18), 40, y);
       y += 42;
     });
     linea(y - 24);
     x.textAlign = "center"; x.font = "26px monospace";
     if (v.estado === "cancelada") { x.fillStyle = "#b00020"; x.font = "bold 28px monospace"; x.fillText("VENTA CANCELADA", 320, y + 22); y += 42; x.fillStyle = "#111111"; x.font = "26px monospace"; }
-    x.fillText(estado.mensajeTicket.slice(0, 34), 320, y + 22);
+    x.fillText(ajustar(estado.mensajeTicket, 560), 320, y + 22);
     return new Promise((resolve) => c.toBlob(resolve, "image/png"));
   }
   function mostrarTicket(v) {
@@ -401,9 +446,12 @@ if (typeof document !== "undefined") {
       : '<p class="empty">Todavía no hay productos.</p>';
     document.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => editarProducto(b.dataset.editar)));
     document.querySelectorAll("[data-activar]").forEach((b) => b.addEventListener("click", () => {
+      const antes = fotoEstado();
       const p = producto(b.dataset.activar); p.activo = !p.activo;
-      if (!p.activo && carrito.delete(p.id)) aviso(`“${p.nombre}” se desactivó y se quitó del carrito.`);
-      guardar(); renderTodo();
+      const quitado = !p.activo && carrito.delete(p.id);
+      if (!guardarORevertir(antes)) return;
+      if (quitado) aviso(`“${p.nombre}” se desactivó y se quitó del carrito.`);
+      renderTodo();
     }));
   }
   function editarProducto(id) {
@@ -444,10 +492,12 @@ if (typeof document !== "undefined") {
   async function cancelarVenta(id) {
     const v = estado.ventas.find((x) => x.id === id);
     if (!v || v.estado !== "completada") return;
-    const yaCortada = estado.cortes.some((c) => new Date(c.fecha).getTime() >= new Date(v.fecha).getTime());
+    const yaCortada = estado.cortes.some((c) => Number.isInteger(c.folioHasta) ? v.folio <= c.folioHasta : new Date(c.fecha).getTime() >= new Date(v.fecha).getTime());
     if (!(await confirmar(`¿Cancelar el ticket #${v.folio} por ${dinero(v.totalCentavos)}? El inventario regresará y la venta quedará marcada como cancelada.${yaCortada ? " Ojo: esta venta ya entró en un corte guardado; ese corte no cambia y la diferencia se verá en el próximo conteo." : ""}`))) return;
+    const antes = fotoEstado();
     for (const l of v.lineas) { const p = producto(l.productoId); if (p) p.existencia += l.cantidad; }
-    v.estado = "cancelada"; guardar(); renderTodo();
+    v.estado = "cancelada";
+    if (guardarORevertir(antes)) renderTodo();
   }
   function esperadoEfectivo() { return esperadoEfectivoDesde(estado.ventas, estado.cortes); }
   function actualizarDiferenciaCorte() {
@@ -508,40 +558,61 @@ if (typeof document !== "undefined") {
     if (costo !== null && costo > 100000000) return aviso("El costo no puede pasar de $1,000,000.00 MXN.");
     if (!Number.isInteger(existencia) || existencia < 0 || !Number.isInteger(minimo) || minimo < 0) return aviso("Existencia y mínimo deben ser números enteros y no pueden ser negativos.");
     if (existencia > 1000000 || minimo > 1000000) return aviso("Existencia y mínimo no pueden pasar de 1,000,000.");
-    const codigoNuevo = $("producto-codigo").value.trim().toLowerCase();
-    if (codigoNuevo && estado.productos.some((p) => p.id !== $("producto-id").value && (p.codigo || "").trim().toLowerCase() === codigoNuevo)) return aviso("Ya hay otro producto con ese código. El código debe ser único.");
+    const codigoCrudo = $("producto-codigo").value.trim();
+    if (codigoCrudo.length > 40) return aviso("El código / código de barras no puede pasar de 40 caracteres.");
+    const codigoNuevo = normalizarCodigo(codigoCrudo);
+    if (codigoNuevo && estado.productos.some((p) => p.id !== $("producto-id").value && normalizarCodigo(p.codigo) === codigoNuevo)) return aviso("Ya hay otro producto con ese código. El código debe ser único.");
     const id = $("producto-id").value;
-    const datos = { nombre: $("producto-nombre").value.trim(), codigo: $("producto-codigo").value.trim(), precioCentavos: precio, costoCentavos: costo, existencia, minimo };
+    const datos = { nombre: $("producto-nombre").value.trim(), codigo: codigoCrudo, precioCentavos: precio, costoCentavos: costo, existencia, minimo };
     if (!datos.nombre) return aviso("El producto necesita nombre.");
+    if (datos.nombre.length > 80) return aviso("El nombre no puede pasar de 80 caracteres.");
+    if (id && !producto(id)) { limpiarFormProducto(); return aviso("Ese producto ya no existe (pudo borrarse o importarse un respaldo). No se guardó nada; vuelve a capturarlo si lo necesitas."); }
+    const antes = fotoEstado();
     if (id) Object.assign(producto(id), datos);
     else estado.productos.push({ id: "producto-" + Date.now(), activo: true, ...datos });
-    guardar(); limpiarFormProducto(); renderTodo();
+    if (!guardarORevertir(antes)) return;
+    codigoNoEncontrado = ""; $("codigo-aviso").textContent = ""; $("alta-desde-codigo").hidden = true;
+    limpiarFormProducto(); renderTodo();
   });
   $("cancelar-edicion").addEventListener("click", limpiarFormProducto);
   $("borrar-ejemplos").addEventListener("click", async () => {
     if (!(await confirmar("¿Borrar los productos de ejemplo? Tus productos propios no se tocan."))) return;
+    const antes = fotoEstado();
     estado.productos = estado.productos.filter((p) => !p.id.startsWith("ejemplo-"));
     for (const id of [...carrito.keys()]) if (!producto(id)) carrito.delete(id);
-    guardar(); renderTodo();
+    if (!guardarORevertir(antes)) return;
+    if ($("producto-id").value && !producto($("producto-id").value)) limpiarFormProducto();
+    renderTodo();
   });
   $("corte-contado").addEventListener("input", actualizarDiferenciaCorte);
   $("form-corte").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const contado = parsePesos($("corte-contado").value);
     if (contado === null) return aviso("Escribe el efectivo contado.");
+    if (contado > 1000000000) return aviso("El efectivo contado no puede pasar de $10,000,000.00 MXN.");
+    if ($("corte-nota").value.trim().length > 120) return aviso("La nota del corte no puede pasar de 120 caracteres.");
     const esperado = esperadoEfectivo();
-    const ultimoCorte = estado.cortes.length ? Math.max(...estado.cortes.map((c) => new Date(c.fecha).getTime())) : 0;
-    const delTramo = estado.ventas.filter((v) => new Date(v.fecha).getTime() > ultimoCorte);
-    const folioDesde = delTramo.length ? Math.min(...delTramo.map((v) => v.folio)) : estado.siguienteFolio;
-    const folioHasta = delTramo.length ? Math.max(...delTramo.map((v) => v.folio)) : estado.siguienteFolio - 1;
+    const conFolios = estado.cortes.filter((c) => Number.isInteger(c.folioHasta));
+    const ultimoFolio = conFolios.length ? Math.max(...conFolios.map((c) => c.folioHasta)) : 0;
+    const delTramo = estado.ventas.filter((v) => v.folio > ultimoFolio);
+    const folioDesde = ultimoFolio + 1;
+    const folioHasta = delTramo.length ? Math.max(...delTramo.map((v) => v.folio)) : ultimoFolio;
+    const antes = fotoEstado();
     estado.cortes.push({ id: "corte-" + Date.now(), fecha: new Date().toISOString(), esperadoCentavos: esperado, contadoCentavos: contado, diferenciaCentavos: contado - esperado, nota: $("corte-nota").value.trim(), folioDesde, folioHasta });
-    guardar(); $("form-corte").reset(); renderVentas(); aviso("Corte guardado. La caja ha hablado.");
+    if (!guardarORevertir(antes)) return;
+    $("form-corte").reset(); renderVentas(); aviso("Corte guardado. La caja ha hablado.");
   });
   $("form-ajustes").addEventListener("submit", (ev) => {
     ev.preventDefault();
-    estado.negocio = $("ajuste-negocio").value.trim() || "Mi tienda";
-    estado.mensajeTicket = $("ajuste-mensaje").value.trim();
-    guardar(); renderAjustes(); aviso("Ajustes guardados.");
+    const negocio = $("ajuste-negocio").value.trim() || "Mi tienda";
+    const mensaje = $("ajuste-mensaje").value.trim();
+    if (negocio.length > 80) return aviso("El nombre del negocio no puede pasar de 80 caracteres.");
+    if (mensaje.length > 120) return aviso("El mensaje del ticket no puede pasar de 120 caracteres.");
+    const antes = fotoEstado();
+    estado.negocio = negocio;
+    estado.mensajeTicket = mensaje;
+    if (!guardarORevertir(antes)) return;
+    renderAjustes(); aviso("Ajustes guardados.");
   });
   $("exportar").addEventListener("click", () => { exportarRespaldo(); $("respaldo-estado").textContent = "Respaldo exportado. Guárdalo en un lugar seguro."; });
   $("importar").addEventListener("change", async (ev) => {
@@ -555,63 +626,84 @@ if (typeof document !== "undefined") {
       const resumen = `Se importarán ${nuevo.productos.length} producto(s), ${nuevo.ventas.length} venta(s) y ${nuevo.cortes.length} corte(s) de “${nuevo.negocio}”. Antes se descargará un respaldo de tus datos actuales. ¿Continuar?`;
       if (!(await confirmar(resumen))) return;
       exportarRespaldo("invera-caja-antes-de-importar");
-      estado = nuevo; carrito.clear(); guardar(); renderTodo();
+      const antes = fotoEstado();
+      estado = nuevo; carrito.clear();
+      if (!guardarORevertir(antes)) { $("respaldo-estado").textContent = "La importación no se guardó; tus datos anteriores siguen intactos."; return; }
+      limpiarFormProducto(); renderTodo();
       $("respaldo-estado").textContent = "Respaldo importado correctamente.";
     } catch (_) { $("respaldo-estado").textContent = "Importación rechazada: el archivo no es un respaldo válido. Tus datos no cambiaron."; }
   });
 
   // --- Código de barras: manual, lector USB (Enter) y cámara (BarcodeDetector) ---
   let codigoNoEncontrado = "";
+  let ultimoCodigo = "", ultimoCodigoEn = 0;
   function procesarCodigo(codigo) {
     const limpio = String(codigo || "").trim();
     if (!limpio) return;
+    const ahora = Date.now();
+    if (limpio === ultimoCodigo && ahora - ultimoCodigoEn < 700) return;
+    ultimoCodigo = limpio; ultimoCodigoEn = ahora;
     const encontrado = buscarPorCodigo(estado.productos, limpio);
     if (!encontrado) {
       codigoNoEncontrado = limpio;
-      $("codigo-aviso").textContent = `Código ${limpio} no encontrado. Puedes dar de alta el producto con ese código.`;
+      $("codigo-aviso").textContent = `Producto inexistente: el código ${limpio} no está en el inventario. Puedes darlo de alta con ese código.`;
       $("alta-desde-codigo").hidden = false;
+      aviso(`Producto inexistente: el código ${limpio} no corresponde a ningún producto. Revisa el código o dalo de alta con el botón de abajo.`);
       return;
     }
     codigoNoEncontrado = "";
     $("alta-desde-codigo").hidden = true;
     if (!encontrado.activo) { $("codigo-aviso").textContent = `“${encontrado.nombre}” está inactivo y no se puede cobrar.`; return; }
+    if (enCarrito(encontrado.id) + 1 > encontrado.existencia) {
+      $("codigo-aviso").textContent = `Sin existencia suficiente de “${encontrado.nombre}”: quedan ${Math.max(encontrado.existencia, 0)}. Sin existencia no se vende.`;
+      return;
+    }
     $("codigo-aviso").textContent = `Agregado: ${encontrado.nombre}`;
     agregar(encontrado.id);
   }
+  const buscarCodigoManual = () => { procesarCodigo($("codigo-barras").value); $("codigo-barras").value = ""; $("codigo-barras").focus(); };
   $("codigo-barras").addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") { ev.preventDefault(); procesarCodigo($("codigo-barras").value); $("codigo-barras").value = ""; }
+    if (ev.key === "Enter") { ev.preventDefault(); buscarCodigoManual(); }
   });
-  $("alta-desde-codigo").addEventListener("click", () => {
+  $("buscar-codigo").addEventListener("click", buscarCodigoManual);
+  $("alta-desde-codigo").addEventListener("click", async () => {
+    if ($("producto-id").value && !(await confirmar("Tienes una edición de producto en curso. ¿Descartarla para dar de alta el producto del código?"))) return;
     limpiarFormProducto();
     $("producto-codigo").value = codigoNoEncontrado;
     document.querySelector('[data-tab="productos"]').click();
     $("producto-nombre").focus();
   });
-  let streamEscaner = null, escaneando = false;
+  let streamEscaner = null, escaneando = false, abriendoEscaner = false, generacionEscaner = 0;
   function detenerEscaner() {
-    escaneando = false;
+    escaneando = false; abriendoEscaner = false; generacionEscaner += 1;
     if (streamEscaner) { streamEscaner.getTracks().forEach((t) => t.stop()); streamEscaner = null; }
     $("escaner-video").srcObject = null;
     $("escaner-modal").hidden = true;
   }
   $("cerrar-escaner").addEventListener("click", detenerEscaner);
   $("escanear").addEventListener("click", async () => {
+    if (abriendoEscaner || escaneando) return;
     if (!("BarcodeDetector" in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       $("codigo-aviso").textContent = "Este navegador no soporta escaneo con cámara. Escribe el código o usa un lector USB y presiona Enter.";
       $("codigo-barras").focus();
       return;
     }
+    abriendoEscaner = true;
+    const generacion = ++generacionEscaner;
     try {
       const detector = new BarcodeDetector();
-      streamEscaner = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      if (generacion !== generacionEscaner) { stream.getTracks().forEach((t) => t.stop()); return; }
+      streamEscaner = stream;
       $("escaner-modal").hidden = false;
       $("escaner-estado").textContent = "Apunta la cámara al código de barras…";
       const video = $("escaner-video");
       video.srcObject = streamEscaner;
       await video.play();
-      escaneando = true;
-      while (escaneando) {
+      escaneando = true; abriendoEscaner = false;
+      while (escaneando && generacion === generacionEscaner) {
         const codigos = await detector.detect(video).catch(() => []);
+        if (!escaneando || generacion !== generacionEscaner) break;
         if (codigos.length && codigos[0].rawValue) {
           const valor = codigos[0].rawValue;
           detenerEscaner();
@@ -621,6 +713,7 @@ if (typeof document !== "undefined") {
         await new Promise((r) => setTimeout(r, 250));
       }
     } catch (_) {
+      if (generacion !== generacionEscaner) return;
       detenerEscaner();
       $("codigo-aviso").textContent = "No se pudo abrir la cámara (permiso denegado o sin cámara). Escribe el código o usa un lector USB.";
       $("codigo-barras").focus();
